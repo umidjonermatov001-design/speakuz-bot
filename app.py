@@ -3,8 +3,9 @@ Kerak: pip install flask gunicorn
 Muhit o'zgaruvchilari: BOT_TOKEN, WEBHOOK_URL (masalan https://sizning-sayt.onrender.com)
 Serverda ishga tushirish: gunicorn -w 1 --threads 4 app:app
 """
-import threading, time, json, os, random, re, hashlib, urllib.parse, urllib.request
+import io, threading, time, json, os, random, re, hashlib, urllib.parse, urllib.request
 from flask import Flask, request
+from PIL import Image, ImageDraw, ImageFont
 
 TOKEN = os.environ["BOT_TOKEN"].strip()
 WEBHOOK_URL = (os.environ.get("WEBHOOK_URL") or os.environ.get("RENDER_EXTERNAL_URL", "")).rstrip("/")
@@ -290,6 +291,97 @@ def contest():
     body = winners(top) if top else "Hali hech kim ball yig'madi. Birinchi bo'ling!"
     return f"🎯 Konkurs\n⏳ G'oliblar 31-dekabr 23:59 da aniqlanadi ({left})\n\n{body}"
 
+CYR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ",
+    "a b v g d e yo j z i y k l m n o p r s t u f x ts ch sh sh ' i  e yu ya o' q g' h".split(" ")))
+
+def latin(name):
+    # sertifikat shrifti uchun: kirillni lotinga o'giramiz, emoji va boshqa belgilarni olib tashlaymiz
+    out = "".join((CYR[c.lower()].capitalize() if c.isupper() else CYR[c]) if c.lower() in CYR else c for c in name)
+    for mark in "‘’ʻʼ":
+        out = out.replace(mark, "'")
+    return "".join(c for c in out if c < "\u0250").strip()[:28] or "G'olib"
+
+def certificate(name, place, points):
+    # 1-o'rin oltin, 2-o'rin kumush, 3-o'rin bronza
+    main, light = {1: ("#c9981a", "#ffe9a3"), 2: ("#8b95a5", "#e6ebf2"), 3: ("#a9662f", "#f2cfae")}[place]
+    navy = "#14205c"
+    img = Image.new("RGB", (1600, 1130), "#fffdf7")
+    d = ImageDraw.Draw(img)
+
+    def write(x, y, text, size, color, bold=0):
+        d.text((x, y), text, font=ImageFont.load_default(size), fill=color, anchor="mm",
+               stroke_width=bold, stroke_fill=color)
+
+    d.rectangle((0, 0, 1599, 1129), outline=navy, width=38)
+    d.rectangle((56, 56, 1544, 1074), outline=main, width=10)
+    d.rectangle((76, 76, 1524, 1054), outline=main, width=2)
+    for x, y, dx, dy in ((38, 38, 1, 1), (1562, 38, -1, 1), (38, 1092, 1, -1), (1562, 1092, -1, -1)):
+        d.polygon([(x, y), (x + 210 * dx, y), (x, y + 210 * dy)], fill=navy)
+        d.polygon([(x, y), (x + 140 * dx, y), (x, y + 140 * dy)], fill=main)
+    write(800, 180, "SERTIFIKAT", 128, navy, 2)
+    write(800, 280, "SpeakUz ingliz tili konkursi", 44, "#555a70")
+    write(800, 385, "Ushbu sertifikat bilan taqdirlanadi:", 34, "#777777")
+    shown = latin(name)
+    size = 108
+    while size > 50 and d.textlength(shown, font=ImageFont.load_default(size)) > 1200:
+        size -= 6
+    write(800, 495, shown, size, navy, 1)
+    d.line((420, 575, 1180, 575), fill=main, width=4)
+    write(800, 635, f"Konkursda {place}-o'rin  |  {points} ball", 52, "#333333")
+    # medal va lentalar
+    d.polygon([(725, 800), (795, 800), (760, 990), (728, 950), (685, 970)], fill=navy)
+    d.polygon([(805, 800), (875, 800), (915, 970), (872, 950), (840, 990)], fill=navy)
+    d.ellipse((695, 695, 905, 905), fill=main)
+    d.ellipse((715, 715, 885, 885), fill=light, outline="#ffffff", width=4)
+    write(800, 798, str(place), 110, navy, 3)
+    write(355, 850, "Tabriklaymiz!", 52, main, 1)
+    write(355, 915, "Bilimingiz ziyoda bo'lsin", 32, "#555a70")
+    write(1245, 850, "31-dekabr, 2026", 44, navy)
+    write(1245, 915, "@speakingUz7", 34, "#555a70")
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue()
+
+def send_file(chat, data, caption):
+    mark = "speakuz-boundary-7f3a"
+    body = b""
+    for key, value in (("chat_id", chat), ("caption", caption)):
+        body += f'--{mark}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
+    body += (f'--{mark}\r\nContent-Disposition: form-data; name="photo"; filename="sertifikat.png"\r\n'
+             "Content-Type: image/png\r\n\r\n").encode() + data + f"\r\n--{mark}--\r\n".encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{TOKEN}/sendPhoto", body,
+                                 {"Content-Type": f"multipart/form-data; boundary={mark}"})
+    urllib.request.urlopen(req, timeout=30).close()
+
+def winner_ids():
+    if DB_URL:
+        rows = db("ZREVRANGE", "speakuz:week:0", 0, 2) or []
+        return [int(x) for x in rows]
+    return [u for u, _ in sorted(weekly.get(0, {}).items(), key=lambda x: -x[1])[:3]]
+
+WISHES = {
+    1: "🥇 {name}, siz g'olibsiz! 1-o'rin bilan tabriklaymiz! 🏆 Mehnatingiz o'z mevasini berdi. "
+       "Yangi yilda IELTS kabi katta cho'qqilarni zabt etishingizni tilaymiz! 🎄",
+    2: "🥈 {name}, ajoyib natija! 2-o'rin bilan tabriklaymiz! 👏 Cho'qqiga bir qadam qoldi. "
+       "Yangi yilda birinchilikni qo'lga kiritishingizni tilaymiz! 🎄",
+    3: "🥉 {name}, barakalla! 3-o'rin bilan tabriklaymiz! 🎉 Kuchli uchlikka kirdingiz. "
+       "Yangi yilda bilimingiz yanada o'sib, yuqori o'rinlarga chiqishingizni tilaymiz! 🎄",
+}
+
+def send_certificate(user):
+    ids = winner_ids()
+    if local_time() < NEW_YEAR or user not in ids:
+        return False
+    place = ids.index(user) + 1
+    name, points = week_top(0, 3)[place - 1]
+    name = name.split(" (@")[0]
+    try:
+        send_file(user, certificate(name, place, points), WISHES[place].format(name=name))
+        return True
+    except Exception as e:
+        print("Sertifikat xatosi:", type(e).__name__)
+        return False
+
 def finish_contest():
     if local_time() < NEW_YEAR or 0 in announced:
         return
@@ -300,7 +392,11 @@ def finish_contest():
     chats = {int(x) for x in (db("SMEMBERS", "speakuz:users") or [])} | everyone
     text = f"🎉 Konkurs yakunlandi!\n\n{winners(top)}\n\nG'oliblarni tabriklaymiz! 👏 Yangi yilingiz muborak! 🎄"
 
+    champions = winner_ids()
+
     def send():
+        for winner in champions:
+            send_certificate(winner)
         for chat in chats:
             try:
                 call("sendMessage", chat_id=chat, text=text)
@@ -547,6 +643,9 @@ def handle(u):
         call("sendMessage", chat_id=chat, text="🔒 Endi reytingda faqat ismingiz ko'rinadi.")
     elif text == "🎯 Konkurs":
         call("sendMessage", chat_id=chat, text=contest())
+    elif text == "/sertifikat":
+        if not send_certificate(user):
+            call("sendMessage", chat_id=chat, text="Sertifikat konkurs tugagach, 1–3-o'rin g'oliblariga beriladi.")
     elif text == "🏆 Reyting":
         call("sendMessage", chat_id=chat, text=rating())
     elif text in ("Beginner", "Elementary", "Intermediate"):
