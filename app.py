@@ -281,7 +281,7 @@ def rating():
         top = [(player[u], n) for u, n in sorted(memory.items(), key=lambda x: -x[1])[:10]]
     if not top:
         return "🏆 Reytingda hali hech kim yo'q. Birinchi bo'ling!"
-    return "🏆 Eng yaxshi 10 talik:\n\n" + "\n".join(f"{i}. {n}: {p} ball" for i, (n, p) in enumerate(top, 1))
+    return "🏆 Eng yaxshi 10 talik:\n\n" + "\n".join(f"{i}. {n}: {p} ball" for i, (n, p) in enumerate(top, 1)) + "\n\n🔒 Username'ingizni yashirish: /yashirin"
 
 current = {}
 rooms, where, names = {}, {}, {}
@@ -433,6 +433,16 @@ def ask(chat, user):
     call("sendMessage", chat_id=chat, text="❓ " + q[0] + "\n\n⏱ 30 soniya", reply_markup=json.dumps(keyboard))
     start_timer(chat, user)
 
+hidden = set()
+
+def label(user, sender):
+    # reytingda ko'rinadigan ism: username bo'lsa va yashirmagan bo'lsa, havolasi bilan
+    name = sender.get("first_name", "Foydalanuvchi")
+    username = sender.get("username")
+    if not username or user in hidden or db("SISMEMBER", "speakuz:hidden", user):
+        return name
+    return f"{name} (@{username})"
+
 def handle(u):
     m = u.get("message", {})
     if ("text" not in m and "document" not in m) or "from" not in m:
@@ -464,6 +474,13 @@ def handle(u):
         choose_level(chat)
     elif text == "▶️ Davom etish":
         ask(chat, user)
+    elif text == "/yashirin":
+        hidden.add(user)
+        db("SADD", "speakuz:hidden", user)
+        if user in player:
+            player[user] = name
+        db("HSET", "speakuz:names", user, name)
+        call("sendMessage", chat_id=chat, text="🔒 Endi reytingda faqat ismingiz ko'rinadi.")
     elif text == "🏆 Reyting":
         call("sendMessage", chat_id=chat, text=rating())
     elif text in ("Beginner", "Elementary", "Intermediate"):
@@ -482,9 +499,9 @@ def handle(u):
             if len(words) < 25 or len(found) < 2:
                 call("sendMessage", chat_id=chat, text="✏️ To'liqroq yozing: kamida 25 ta so'z va rasmdagi 2 ta narsa yoki harakat.")
                 return
-            reply = f"✅ Yaxshi! Ball: {add_point(user, name)}\n\nNamuna: {answers[0]}\n\nℹ️ Grammatika tekshirilmaydi, namuna bilan solishtiring."
+            reply = f"✅ Yaxshi! Ball: {add_point(user, label(user, m["from"]))}\n\nNamuna: {answers[0]}\n\nℹ️ Grammatika tekshirilmaydi, namuna bilan solishtiring."
         elif clean(text) in [clean(a) for a in answers]:
-            reply = f"✅ To'g'ri! Ball: {add_point(user, name)}"
+            reply = f"✅ To'g'ri! Ball: {add_point(user, label(user, m["from"]))}"
         else:
             reply = f"❌ Noto'g'ri. To'g'ri javob: {answers[0]}"
         if current[key][0] in EXPLAIN:
