@@ -3,7 +3,7 @@ Kerak: pip install flask gunicorn
 Muhit o'zgaruvchilari: BOT_TOKEN, WEBHOOK_URL (masalan https://sizning-sayt.onrender.com)
 Serverda ishga tushirish: gunicorn -w 1 --threads 4 app:app
 """
-import threading, json, os, random, re, hashlib, urllib.parse, urllib.request
+import threading, time, json, os, random, re, hashlib, urllib.parse, urllib.request
 from flask import Flask, request
 
 TOKEN = os.environ["BOT_TOKEN"].strip()
@@ -233,12 +233,45 @@ def db(*command):
         print("Baza xatosi:", type(e).__name__)
         return None
 
+warned = {}
+
+def may_warn(user):
+    # har bir odamga 24 soatda ko'pi bilan bitta xabar
+    if DB_URL:
+        return db("SET", f"speakuz:warned:{user}", 1, "NX", "EX", 86400) == "OK"
+    if time.time() - warned.get(user, 0) < 86400:
+        return False
+    warned[user] = time.time()
+    return True
+
+def notify_passed(user, name, total):
+    if total < 2:
+        return
+    if DB_URL:
+        passed = [int(x) for x in (db("ZRANGEBYSCORE", "speakuz:score", total - 1, total - 1) or [])]
+    else:
+        passed = [u for u, n in memory.items() if n == total - 1]
+    text = f"🔥 {name} sizdan o'tib ketyapti! Unda {total} ball, sizda {total - 1}.\n\nO'rningizni qaytarib oling: /start bosing 💪"
+    chats = [u for u in passed[:20] if u != user and may_warn(u)]
+
+    def send():
+        for chat in chats:
+            try:
+                call("sendMessage", chat_id=chat, text=text)
+            except Exception:
+                pass  # botni bloklagan foydalanuvchi
+
+    if chats:
+        threading.Thread(target=send, daemon=True).start()
+
 def add_point(user, name):
     memory[user] = memory.get(user, 0) + 1
     player[user] = name
     saved = db("ZINCRBY", "speakuz:score", 1, user)
     db("HSET", "speakuz:names", user, name)
-    return int(float(saved)) if saved else memory[user]
+    total = int(float(saved)) if saved else memory[user]
+    notify_passed(user, name, total)
+    return total
 
 def rating():
     rows = db("ZREVRANGE", "speakuz:score", 0, 9, "WITHSCORES")
