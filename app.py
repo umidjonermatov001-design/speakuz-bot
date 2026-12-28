@@ -439,6 +439,61 @@ def rating():
         return "🏆 Reytingda hali hech kim yo'q. Birinchi bo'ling!"
     return "🏆 Eng yaxshi 10 talik:\n\n" + "\n".join(f"{MEDALS[i] if i < 3 else str(i + 1) + '-o\'rin'} — {n}: {p} ball" for i, (n, p) in enumerate(top)) + "\n\n🔒 Username'ingizni yashirish: /yashirin"
 
+# Haftalik so'rovnoma: har dushanba 20:00 da (Toshkent vaqti)
+ADMIN = "ermatovv_701"  # natijani faqat shu username ko'radi: /sorovnoma
+SURVEY_START = 4 * 86400 + 20 * 3600  # 1970-yil 5-yanvar, dushanba 20:00
+surveyed, votes = set(), {}
+
+def survey_week():
+    return int((local_time() - SURVEY_START) // 604800)
+
+def weekly_survey():
+    week = survey_week()
+    # faqat dushanba 20:00-23:00 oralig'ida, haftasiga bir marta
+    if (local_time() - SURVEY_START) % 604800 >= 3 * 3600 or week in surveyed:
+        return
+    if DB_URL and db("SET", f"speakuz:survey:sent:{week}", 1, "NX", "EX", 1209600) != "OK":
+        return
+    surveyed.add(week)
+    chats = {int(x) for x in (db("SMEMBERS", "speakuz:users") or [])} | everyone
+    keyboard = json.dumps({"inline_keyboard": [[
+        {"text": "👍 Ha, yaxshi", "callback_data": f"survey:{week}:yes"},
+        {"text": "👎 Yo'q", "callback_data": f"survey:{week}:no"},
+    ]]})
+
+    def send():
+        for chat in chats:
+            try:
+                call("sendMessage", chat_id=chat, text="📊 Botimiz sizga yoqyaptimi?", reply_markup=keyboard)
+            except Exception:
+                pass  # botni bloklagan foydalanuvchi
+            time.sleep(0.05)
+
+    threading.Thread(target=send, daemon=True).start()
+
+def survey_answer(query):
+    parts = query.get("data", "").split(":")
+    if len(parts) != 3 or parts[0] != "survey" or parts[2] not in ("yes", "no"):
+        return
+    _, week, answer = parts
+    user = query["from"]["id"]
+    votes.setdefault(int(week), {})[user] = answer
+    db("HSET", f"speakuz:survey:votes:{week}", user, answer)
+    call("answerCallbackQuery", callback_query_id=query["id"])
+    text = ("😊 Rahmat! Sizga yoqqanidan xursandmiz." if answer == "yes"
+            else f"🙏 Rahmat! Nimani yaxshilashimiz kerakligini @{ADMIN} ga yozing.")
+    message = query["message"]
+    call("editMessageText", chat_id=message["chat"]["id"], message_id=message["message_id"], text=text)
+
+def survey_results():
+    # shu haftada so'rovnoma hali yuborilmagan bo'lsa, o'tgan haftanikini ko'rsatadi
+    week = survey_week()
+    for w in (week, week - 1):
+        answers = db("HVALS", f"speakuz:survey:votes:{w}") or list(votes.get(w, {}).values())
+        if answers:
+            return f"📊 So'rovnoma natijasi:\n\n👍 Ha: {answers.count('yes')}\n👎 Yo'q: {answers.count('no')}"
+    return "📊 Hali javob yo'q."
+
 current = {}
 rooms, where, names = {}, {}, {}
 
@@ -600,6 +655,9 @@ def label(user, sender):
     return f"{name} (@{username})"
 
 def handle(u):
+    if "callback_query" in u:
+        survey_answer(u["callback_query"])
+        return
     m = u.get("message", {})
     if ("text" not in m and "document" not in m) or "from" not in m:
         return
@@ -615,6 +673,7 @@ def handle(u):
         return
     where.setdefault(key, f"yakka-{user}")
     finish_contest()
+    weekly_survey()
     if user not in everyone:
         everyone.add(user)
         db("SADD", "speakuz:users", user)
@@ -646,6 +705,8 @@ def handle(u):
     elif text == "/sertifikat":
         if not send_certificate(user):
             call("sendMessage", chat_id=chat, text="Sertifikat konkurs tugagach, 1–3-o'rin g'oliblariga beriladi.")
+    elif text == "/sorovnoma" and m["from"].get("username") == ADMIN:
+        call("sendMessage", chat_id=chat, text=survey_results())
     elif text == "🏆 Reyting":
         call("sendMessage", chat_id=chat, text=rating())
     elif text in ("Beginner", "Elementary", "Intermediate"):
@@ -685,9 +746,10 @@ def handle(u):
 
 @app.get("/")
 def home():
-    # UptimeRobot har 5 daqiqada shu yerga kiradi, konkurs shunda o'z vaqtida yakunlanadi
+    # UptimeRobot har 5 daqiqada shu yerga kiradi, konkurs va so'rovnoma shunda o'z vaqtida ishlaydi
     with lock:
         finish_contest()
+        weekly_survey()
     return "Bot ishlayapti"
 
 
@@ -704,7 +766,8 @@ def webhook():
 
 
 if WEBHOOK_URL:
-    call("setWebhook", url=WEBHOOK_URL + "/webhook", secret_token=SECRET)
+    call("setWebhook", url=WEBHOOK_URL + "/webhook", secret_token=SECRET,
+         allowed_updates=json.dumps(["message", "callback_query"]))
     print("Webhook o'rnatildi. Obuna kanali: @" + CHANNEL)
 else:
     print("WEBHOOK_URL berilmagan: Telegram xabarlari kelmaydi.")
