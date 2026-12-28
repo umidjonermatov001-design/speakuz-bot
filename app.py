@@ -18,15 +18,6 @@ API = f"https://api.telegram.org/bot{TOKEN}/"
 LEVELS = {
     "Beginner": "My name ___ Sardor.=is;___ are you from?=Where;I ___ got a brother.=have;She is ___ engineer.=an;These ___ my books.=are;___ is this? - It’s a pen.=What;He ___ like milk.=doesn’t;How old ___ your sister?=is;This is Ali. ___ car is red.=His;I get up ___ seven o’clock.=at;___ you speak English?=Can;There ___ a cat in the box.=is",
     "Elementary": "She ___ TV every evening.=watches;We ___ at home yesterday.=were;I ___ to Bukhara last year.=went;Listen! The baby ___.=is crying;There aren’t ___ chairs here.=any;This box is ___ than that one.=heavier;___ you ever seen snow?=Have;He can’t ___ a bike.=ride;I’m going ___ my aunt.=to visit;How ___ money have you got?=much;She didn’t ___ to school.=come;The shop opens ___ Mondays.=on",
-    "3-sinf": "I ___ a pupil.=am;It ___ a big dog.=is;I have got two ___.=cats;This is ___ apple.=an;Look at ___ birds over there.=those;My mum’s mum is my ___.=grandmother;The day after Friday is ___.=Saturday;___ many pens are there?=How;The ball is ___ the chair. (ostida)=under;She ___ got blue eyes.=has;Five plus seven is ___.=twelve;___ you like bananas?=Do",
-    "4-sinf": "My father ___ in a hospital.=works;We ___ football on Sundays.=play;She ___ reading now.=is;I ___ like onions.=don’t;___ does he live?=Where;January is the ___ month.=first;Plural: mouse=mice;Opposite: clean=dirty;You read books in a ___.=library;There are thirty days in ___.=April;Can you help ___? (bizga)=us;He is ___ than me.=younger",
-    "5-sinf": "She usually ___ up at 7.=gets;Look! The boys ___ football.=are playing;___ your mother work here?=Does;There aren’t ___ eggs.=any;I ___ at home yesterday.=was;This bag is ___. (men)=mine;She can ___ very fast.=run;My birthday is ___ May.=in;Past form: take=took;Plural: tooth=teeth;He is taller ___ me.=than;___ book is this? (kimning)=Whose",
-    "6-sinf": "I ___ him last week.=met;She ___ TV when I called.=was watching;We ___ visit Bukhara next month.=are going to;Today is ___ day of my life.=the happiest;You ___ smoke here.=mustn’t;There is ___ sugar, only a spoonful.=a little;Past form: teach=taught;He speaks English ___.=well;I have never ___ a camel.=ridden;She is as tall ___ her mum.=as;___ did you stay there? (qancha vaqt)=How long;Give it to ___.=them",
-    "7-sinf": "I ___ my homework yet.=haven’t finished;While I ___, the phone rang.=was cooking;If you heat ice, it ___.=melts;This song ___ by millions every day.=is heard;You ___ see a dentist. (maslahat)=should;I’m looking forward to ___ you.=seeing;She has lived here ___ three years.=for;He asked me ___ I liked tea.=if;Past participle: choose=chosen;Neither of them ___ ready.=is;It’s ___ cold to swim.=too;I’d like ___ water, please.=some",
-    "8-sinf": "If I ___ you, I would apologise.=were;By 2020, they ___ the bridge.=had built;The letter ___ tomorrow.=will be sent;He told me ___ late.=not to be;I’m used to ___ early.=getting up;She’s the girl ___ father is a judge.=whose;You ___ have told me! Now it’s too late.=should;We had ___ good time that we stayed.=such a;I wish I ___ more free time.=had;He’s been running, ___ he?=hasn’t;Despite ___ tired, she went on.=being;Phrasal verb: give up=stop trying",
-    "9-sinf": "If she had left earlier, she ___ the train.=would have caught;This time tomorrow I ___ to Istanbul.=will be flying;He suggested ___ a taxi.=taking;I’d rather ___ at home.=stay;The house needs ___.=painting;Hardly anyone came, ___?=did they;She denied ___ there.=having been;No matter ___ hard I try, I fail.=how;I had my car ___ yesterday.=repaired;Unless you ___, you’ll be late.=hurry;Synonym: reluctant=unwilling;He’s capable ___ winning.=of",
-    "10-sinf": "By next June, I ___ here for ten years.=will have worked;Had she known, she ___ come.=would have;It’s essential that he ___ on time.=be;Not until midnight ___ home.=did he get;The more you practise, ___ you become.=the better;She must ___ all night, she looks tired.=have been working;I regret ___ you that the flight is cancelled.=to inform;He is thought ___ the country.=to have left;___ having no money, he was happy.=In spite of;Phrasal verb: put up with=tolerate;Antonym: scarce=plentiful;Were it not ___ your help, I’d fail.=for",
-    "11-sinf": "Scarcely had we started ___ it rained.=when;Little ___ that he was being watched.=did he know;Should you ___ any help, call me.=need;But for the traffic, we ___ on time.=would have been;He talks as though he ___ the boss.=were;Under no circumstances ___ the door.=should you open;___ be that as it may, we must act.=That;Synonym: meticulous=thorough;Synonym: ubiquitous=widespread;Antonym: benevolent=cruel;Idiom: once in a blue moon=very rarely;She was on the verge ___ crying.=of",
 }
 BANKS = {}
 for name, text in LEVELS.items():
@@ -36,17 +27,8 @@ for name, text in LEVELS.items():
 
 WRONG = {}
 for name, text in {
-    "5-sinf": "get,getting,got;play,plays,is playing;Do,Is,Are;some,much,a;were,am,be;my,me,I;runs,to run,running;on,at,to;taked,taken,takes;tooths,teeths,toothes;then,that,as;Who,Which,Whom",
-    "6-sinf": "meet,have met,was meet;watched,is watching,watches;going to,will to,are go to;happier,most happy,the most happiest;don’t have to,needn’t,haven’t;a few,many,few;teached,thought,teach;good,goodly,best;rode,ride,riding;than,like,so;How much,How often,How far;they,their,theirs",
-    "7-sinf": "didn’t finish,don’t finish,am not finishing;cooked,am cooking,have cooked;would melt,melted,melting;hears,is hearing,heard;would,may,are;see,saw,be seeing;since,during,from;that,what,do;chose,choosed,choosen;be,am,been;enough,very much,so much;any,a,many",
-    "8-sinf": "am,would be,have been;have built,has built,were build;will send,is send,will sent;to not being,don’t be,not be;get up,got up,gets up;who,whom,which;must,can,would to;so a,so,such;have,will have,am having;isn’t,doesn’t,wasn’t;be,she was,of being;start again,hand out,wake up",
-    "9-sinf": "would catch,will catch,had caught;will fly,am fly,will flying;to take,take,took;to stay,staying,stayed;to paint,paint,painted it;didn’t they,did he,didn’t he;to be,to have been,be;what,so,very;repair,repairing,to repair;don’t hurry,will hurry,hurried;eager,cheerful,careless;to,for,in",
-    "10-sinf": "will work,am working,have worked;will have,would,had;will be,would be,being;he got,he did get,got he;better,the best,more good;be working,had worked,work;informing,inform,to informing;that he left,to leaving,have left;Although,Despite of,However;postpone,invent,cancel;rare,tiny,costly;of,to,by",
-    "11-sinf": "than,then,that;he knew,he did know,knew he;needed,will need,needing;will be,had been,were;is being,will be,be;you should open,you open,should open you;It,This,What;hasty,lazy,rude;unique,ancient,hidden;kind,generous,calm;every night,at once,very often;to,for,at",
     "Beginner": "am,are,be;What,Who,When;has,am,is;a,the,some;is,am,be;Who,Where,How;don’t,isn’t,not;are,have,has;He,Her,Him;in,on,of;Are,Is,Am;are,have,am",
     "Elementary": "watch,watching,is watch;was,are,been;go,goed,gone;cries,cry,crying;some,much,a;more heavy,heavyer,heaviest;Did,Do,Are;to ride,riding,rides;visit,visiting,visited;many,lot,few;came,comes,coming;in,at,by",
-    "3-sinf": "is,are,be;are,am,be;cat,cates,a cat;a,two,some;this,that,it;aunt,sister,daughter;Sunday,Thursday,Monday;What,Who,Why;on,in,behind;have,is,are;eleven,thirteen,twenty;Are,Is,Does",
-    "4-sinf": "work,working,is work;plays,playing,are play;are,does,has;doesn’t,am not,not;Who,What,Which;one,once,firstly;mouses,mousies,mices;tidy,new,wet;bakery,pharmacy,stadium;May,July,March;we,our,ours;young,youngest,more young",
 }.items():
     for (question, _), options in zip(BANKS[name], text.split(";")):
         WRONG[question] = options.split(",")
@@ -75,11 +57,37 @@ for text, question, answer, wrong, why in READING:
     EXPLAIN[full] = why
 
 # Har bir guruhda Grammar va Reading
-grades = [n for n in list(BANKS) if n.endswith("-sinf")]
-BANKS["Beginner 📝 Grammar"] = BANKS.pop("Beginner") + [q for n in grades[:2] for q in BANKS.pop(n)]
-BANKS["Elementary 📝 Grammar"] = BANKS.pop("Elementary") + [q for n in grades[2:] for q in BANKS.pop(n)]
+BANKS["Beginner 📝 Grammar"] = BANKS.pop("Beginner")
+BANKS["Elementary 📝 Grammar"] = BANKS.pop("Elementary")
+INTERMEDIATE = """I ___ here since 2020.|have lived|live,am living,lived
+If it ___ tomorrow, we will stay in.|rains|will rain,rained,would rain
+If I ___ rich, I would travel.|were|am,will be,have been
+The window ___ yesterday.|was broken|broke,is broken,has broken
+She said she ___ busy.|was|be,will,has
+I enjoy ___ new people.|meeting|to meet,meet,met
+He is the man ___ helped me.|who|which,whose,whom
+You ___ smoke in hospital.|mustn't|don't have to,needn't,might
+By the time we arrived, the film ___.|had started|has started,starts,was start
+I'm not used to ___ early.|getting up|get up,got up,gets up
+She asked me where I ___.|lived|do live,living,am live
+We decided ___ a taxi.|to take|taking,take,took"""
+BANKS["Intermediate 📝 Grammar"] = []
+for line in INTERMEDIATE.split("\n"):
+    question, answer, wrong = line.split("|")
+    BANKS["Intermediate 📝 Grammar"].append((question, [answer]))
+    WRONG[question] = wrong.split(",")
+T5 = "Many students think that learning a language means memorising long lists of words. However, research and experience show that short, regular practice works better. Ten minutes every day is usually more useful than two hours once a week. It also helps to use new words in your own sentences."
+for question, answer, wrong, why in [
+    ("What works better, according to the text?", "Short daily practice", ["One long weekly lesson", "Only memorising lists", "Studying at night"], "short, regular practice: qisqa va muntazam mashq."),
+    ("What helps with new words?", "Using them in your own sentences", ["Writing long lists", "Forgetting old words", "Reading them once"], "use new words in your own sentences: o'z gaplaringizda ishlating."),
+    ("Which word means 'learning by heart'?", "memorising", ["practice", "research", "regular"], "memorise = yod olmoq.")]:
+    full = f"📖 {T5}\n\n{question}"
+    BANKS["📖 Reading"].append((full, [answer]))
+    WRONG[full] = wrong
+    EXPLAIN[full] = why
 reading = BANKS.pop("📖 Reading")
-BANKS["Beginner 📖 Reading"], BANKS["Elementary 📖 Reading"] = reading[:4], reading[4:]
+BANKS["Beginner 📖 Reading"], BANKS["Elementary 📖 Reading"] = reading[:4], reading[4:8]
+BANKS["Intermediate 📖 Reading"] = reading[8:]
 # Writing: o'zbekcha gap | qabul qilinadigan inglizcha javoblar
 W_TEXT = {
 "Beginner": """Men o'quvchiman.|I am a pupil|I am a student|I'm a pupil|I'm a student
@@ -113,6 +121,22 @@ Bu eshikni ochib bera olasizmi?|Can you open this door|Could you open this door
 Men kecha soat to'qqizda uxladim.|I went to bed at nine yesterday|I went to bed at nine o'clock yesterday|Yesterday I went to bed at nine
 U (o'g'il bola) har doim erta turadi.|He always gets up early""",
 }
+W_TEXT["Beginner"] += """
+Bu mening onam.|This is my mother|This is my mum
+Menda ikkita kitob bor.|I have two books|I have got two books
+Mushuk stol tagida.|The cat is under the table
+Biz maktabdamiz.|We are at school"""
+W_TEXT["Elementary"] += """
+Men kecha kasal edim.|I was ill yesterday|I was sick yesterday|Yesterday I was ill|Yesterday I was sick
+Ular hozir futbol o'ynashyapti.|They are playing football now|They are playing football
+Siz choy ichasizmi?|Do you drink tea
+Yozda dengizga boramiz.|We will go to the sea in summer|We are going to go to the sea in summer|In summer we will go to the sea"""
+W_TEXT["Intermediate"] = """Men bu yerda besh yildan beri yashayman.|I have lived here for five years|I have been living here for five years
+Agar vaqtim bo'lsa edi, senga yordam berardim.|If I had time, I would help you|I would help you if I had time
+Ko'prik o'tgan yili qurilgan.|The bridge was built last year|Last year the bridge was built
+U menga charchaganini aytdi.|He told me he was tired|He told me that he was tired|She told me she was tired|She told me that she was tired
+Men erta turishga o'rganib qolganman.|I am used to getting up early
+Yomg'irga qaramay, biz sayrga chiqdik.|Despite the rain, we went for a walk|In spite of the rain, we went for a walk"""
 WRITING = set()
 for name, text in W_TEXT.items():
     BANKS[name + " ✍️ Writing"] = []
@@ -124,9 +148,10 @@ for name, text in W_TEXT.items():
 
 # Vocabulary: o'zbekcha=inglizcha
 V_TEXT = {
-    "Beginner": "olma=apple;kitob=book;uy=house;mushuk=cat;suv=water;non=bread;maktab=school;do‘st=friend;quyosh=sun;daraxt=tree;eshik=door;sut=milk;baliq=fish;qush=bird;gul=flower;deraza=window;ko‘prik=bridge;qoshiq=spoon;yostiq=pillow;kapalak=butterfly;chumoli=ant;tirsak=elbow;yelka=shoulder;bulut=cloud;chaqmoq=lightning;kamalak=rainbow;sincap=squirrel;pichoq=knife;sochiq=towel;tomorqa=garden",
-    "Elementary": "ob-havo=weather;sayohat=journey;kutubxona=library;qo‘shni=neighbour;xavfli=dangerous;foydali=useful;oshxona=kitchen;shifoxona=hospital;qarz olmoq=borrow;unutmoq=forget;tanlamoq=choose;erta=early;qimmat=expensive;bo‘sh=empty;mashhur=famous;muvaffaqiyat=success;tajriba=experience;atrof-muhit=environment;rivojlantirmoq=develop;yaxshilamoq=improve;qaror=decision;imkoniyat=opportunity;mas’uliyat=responsibility;ishonchli=reliable;saxiy=generous;qat’iyatli=determined;zarur=necessary;maslahat=advice;erishmoq=achieve;oldini olmoq=prevent",
+    "Beginner": "olma=apple;kitob=book;uy=house;mushuk=cat;suv=water;non=bread;maktab=school;do‘st=friend;quyosh=sun;daraxt=tree;eshik=door;sut=milk;baliq=fish;qush=bird;gul=flower;deraza=window;ko‘prik=bridge;qoshiq=spoon;yostiq=pillow;kapalak=butterfly;chumoli=ant;tirsak=elbow;yelka=shoulder;bulut=cloud;chaqmoq=lightning;kamalak=rainbow;sincap=squirrel;pichoq=knife;sochiq=towel;tomorqa=garden;ot=horse;sigir=cow;kalit=key;soat=clock;oy=moon;yulduz=star;qor=snow;yomg‘ir=rain",
+    "Elementary": "ob-havo=weather;sayohat=journey;kutubxona=library;qo‘shni=neighbour;xavfli=dangerous;foydali=useful;oshxona=kitchen;shifoxona=hospital;qarz olmoq=borrow;unutmoq=forget;tanlamoq=choose;erta=early;qimmat=expensive;bo‘sh=empty;mashhur=famous;muvaffaqiyat=success;tajriba=experience;atrof-muhit=environment;havoli shar=balloon;aeroport=airport;chipta=ticket;tog‘=mountain;daryo=river;rivojlantirmoq=develop;yaxshilamoq=improve;qaror=decision;imkoniyat=opportunity;mas’uliyat=responsibility;ishonchli=reliable;saxiy=generous;qat’iyatli=determined;zarur=necessary;maslahat=advice;erishmoq=achieve;oldini olmoq=prevent",
 }
+V_TEXT["Intermediate"] = "dalil=evidence;tadqiqot=research;ta’sir=influence;muammo=issue;yechim=solution;jamiyat=society;iqtisodiyot=economy;ifloslanish=pollution;kamaytirmoq=reduce;oshirmoq=increase;taqqoslamoq=compare;ishontirmoq=persuade;istamaygina=reluctantly;sinchkov=meticulous;mo‘l=plentiful;kamyob=scarce"
 for name, text in V_TEXT.items():
     BANKS[name + " 📚 Vocabulary"] = [("📚 " + uz + " — inglizchada?", [en]) for uz, en in (x.split("=") for x in text.split(";"))]
 
@@ -135,6 +160,9 @@ K_TEXT = {
     "Beginner": "I am a student;This is my house;She has a cat;We like apples;He is my brother;My bag is new;The dog is big;I can swim;They are at school;It is very cold",
     "Elementary": "She goes to school every day;I was at home yesterday;They are playing in the garden;We will visit Bukhara tomorrow;He has never seen the sea;My sister can speak English well;There are two books on the table;I would like a cup of tea;This house is bigger than ours;What did you do last weekend",
 }
+K_TEXT["Beginner"] += ";My father is a driver;I have two sisters;The book is on the desk"
+K_TEXT["Elementary"] += ";We did not watch television last night;Can you help me with my homework"
+K_TEXT["Intermediate"] = "I have been learning English for three years;The letter will be sent tomorrow;If I were you I would study harder;She asked me where I lived;The more you read the more you learn;He is the boy whose father is a doctor"
 for name, text in K_TEXT.items():
     BANKS[name + " 📒 Workbook"] = []
     for sentence in text.split(";"):
@@ -145,6 +173,31 @@ for name, text in K_TEXT.items():
         BANKS[name + " 📒 Workbook"].append((question, [sentence]))
         WRITING.add(question)
 
+# Describe: rasm (emoji) | kalit so'zlar | namuna javob
+D_TEXT = {
+"Beginner": """🏠🌳🐶☀️|house,tree,dog,sun,sunny|There is a house and a big tree. A dog is playing in the sun.
+👧📖🪑|girl,book,chair,read,reading,sit,sitting|A girl is sitting on a chair. She is reading a book.
+🍎🍌🥛🍞|apple,banana,milk,bread,table,food|There is an apple, a banana, some milk and bread.
+👦⚽🌳|boy,ball,football,play,playing,park,tree|A boy is playing football in the park.""",
+"Elementary": """👨‍👩‍👧🏖🌊|family,beach,sea,swim,sand,holiday|A family is on holiday. They are having a good time by the sea.
+👩‍🍳🍲🔥|woman,cook,cooking,soup,kitchen,food|A woman is cooking soup in the kitchen.
+🌧☂️🚶‍♂️|rain,raining,umbrella,man,walk,walking,street|It is raining. A man is walking with an umbrella.
+🏫👨‍🏫✏️|school,teacher,class,lesson,pupils,write|A teacher is giving a lesson at school.""",
+"Intermediate": """🏙🚗🚗🏭💨|city,car,traffic,factory,smoke,pollution,air|This is a busy city. The traffic and factories are polluting the air.
+👩‍💻☕🌙|woman,work,working,computer,laptop,coffee,night,late|A woman is working late at night. She is drinking coffee to stay awake.
+🏔🎒🥾🌅|mountain,hike,hiking,backpack,sunrise,view,climb|Someone has climbed a mountain to enjoy the view at sunrise.
+🏥👨‍⚕️🤒|hospital,doctor,patient,ill,sick,temperature,help|A doctor is examining a patient who has a high temperature.""",
+}
+DESCRIBE = {}
+for name, text in D_TEXT.items():
+    BANKS[name + " 🖼 Describe"] = []
+    for line in text.split("\n"):
+        picture, words, sample = line.split("|")
+        question = f"🖼 Describe this picture (at least 25 words):\n\n{picture}"
+        BANKS[name + " 🖼 Describe"].append((question, [sample]))
+        DESCRIBE[question] = set(words.split(","))
+        WRITING.add(question)
+
 group = {}
 
 def call(method, **data):
@@ -153,16 +206,57 @@ def call(method, **data):
         return json.load(r)["result"]
 
 def clean(text):
-    text = text.lower().replace("it's", "it is")
-    return " ".join(re.sub(r"[^\w ]", "", text).split())
+    text = text.lower().replace("’", "'").replace("‘", "'")
+    for old, new in (("can't", "can not"), ("cannot", "can not"), ("won't", "will not"), ("n't", " not"),
+                     ("'m", " am"), ("'re", " are"), ("'ve", " have"), ("'ll", " will")):
+        text = text.replace(old, new)
+    text = re.sub(r"\b(he|she|it)'s (?=got|been|never|done|finished)", r"\1 has ", text)
+    text = re.sub(r"\b(he|she|it|that|what|there)'s\b", r"\1 is", text)
+    text = " ".join(re.sub(r"[^\w ]", "", text).split())
+    for old, new in (("mom", "mum"), ("neighbor", "neighbour"), ("tv", "television")):
+        text = re.sub(rf"\b{old}\b", new, text)
+    return text
 
-current, score = {}, {}
+# 2) va 6) ballar: Upstash Redis bo'lsa doimiy saqlanadi, bo'lmasa xotirada
+DB_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip()
+DB_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
+memory, player = {}, {}
+
+def db(*command):
+    if not DB_URL:
+        return None
+    try:
+        req = urllib.request.Request(DB_URL, json.dumps(command).encode(), {"Authorization": "Bearer " + DB_TOKEN})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.load(r)["result"]
+    except Exception as e:
+        print("Baza xatosi:", type(e).__name__)
+        return None
+
+def add_point(user, name):
+    memory[user] = memory.get(user, 0) + 1
+    player[user] = name
+    saved = db("ZINCRBY", "speakuz:score", 1, user)
+    db("HSET", "speakuz:names", user, name)
+    return int(float(saved)) if saved else memory[user]
+
+def rating():
+    rows = db("ZREVRANGE", "speakuz:score", 0, 9, "WITHSCORES")
+    if rows:
+        top = [(db("HGET", "speakuz:names", rows[i]) or "O'quvchi", int(float(rows[i + 1]))) for i in range(0, len(rows), 2)]
+    else:
+        top = [(player[u], n) for u, n in sorted(memory.items(), key=lambda x: -x[1])[:10]]
+    if not top:
+        return "🏆 Reytingda hali hech kim yo'q. Birinchi bo'ling!"
+    return "🏆 Eng yaxshi 10 talik:\n\n" + "\n".join(f"{i}. {n}: {p} ball" for i, (n, p) in enumerate(top, 1))
+
+current = {}
 rooms, where, names = {}, {}, {}
 
 def leave(key):
     code = where.pop(key, None)
     if code:
-        rooms[code].discard(key)
+        rooms.get(code, set()).discard(key)
 
 def enter(key, code):
     leave(key)
@@ -180,7 +274,7 @@ def enter(key, code):
 custom, level, done = {}, {}, {}
 
 def choose_level(chat, text="🛠 Muammo bo'lsa: @ermatovv_701\n\nBo'limni tanlang:"):
-    keyboard = {"keyboard": [["Beginner", "Elementary"]], "resize_keyboard": True}
+    keyboard = {"keyboard": [["Beginner", "Elementary"], ["Intermediate", "🏆 Reyting"]], "resize_keyboard": True}
     call("sendMessage", chat_id=chat, text=text, reply_markup=json.dumps(keyboard))
 
 def subscribed(user):
@@ -241,11 +335,50 @@ def start_timer(chat, user):
         t.daemon = True
         t.start()
 
+# Pexels rasmlari: 30 mavzu x 80 tagacha rasm (2000 dan ortiq)
+PEXELS_KEY = os.environ.get("PEXELS_API_KEY", "").strip()
+TOPICS = {t.split(":")[0]: t.split(":")[1].split() for t in (
+    "family:family mother father child people;dog:dog animal puppy;cat:cat animal pet;horse:horse animal field;"
+    "bird:bird animal tree sky;school:school teacher student class pupil;library:library book read shelf;cooking:cook kitchen food chef;"
+    "breakfast:breakfast food table eat drink;market:market shop fruit vegetable buy;football:football ball play boy player;"
+    "swimming:swim water pool sea;cycling:bike bicycle ride road;running:run sport road runner;beach:beach sea sand sun;"
+    "mountain:mountain sky snow hill;forest:forest tree green path;river:river water tree bridge;rain:rain umbrella street wet;"
+    "winter:snow winter cold tree;city:city building street car;train:train station travel rail;airport:airport plane travel bag;"
+    "doctor:doctor hospital patient nurse;office:office work computer desk;farmer:farm farmer field work;garden:garden flower plant tree;"
+    "birthday:birthday cake party candle;music:music guitar play sing;picnic:picnic park food grass").split(";")}
+photo_cache = {}
+
+def send_photo_task(chat, key):
+    topic = random.choice(list(TOPICS))
+    try:
+        if topic not in photo_cache:
+            url = "https://api.pexels.com/v1/search?" + urllib.parse.urlencode({"query": topic, "per_page": 80})
+            req = urllib.request.Request(url, headers={"Authorization": PEXELS_KEY, "User-Agent": "speakuz-bot"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                photo_cache[topic] = json.load(r)["photos"]
+        seen = done.setdefault(key, set())
+        photo = random.choice([x for x in photo_cache[topic] if x["id"] not in seen] or photo_cache[topic])
+        seen.add(photo["id"])
+        question = f"photo:{photo['id']}"
+        sample = photo.get("alt") or topic
+        DESCRIBE[question] = set(TOPICS[topic]) | {topic} | {w for w in clean(sample).split() if len(w) > 3}
+        WRITING.add(question)
+        home = {"keyboard": [["🏠 Home"]], "resize_keyboard": True}
+        call("sendPhoto", chat_id=chat, photo=photo["src"]["large"], reply_markup=json.dumps(home),
+             caption=f"🖼 Describe this picture. (at least 25 words)\n\nFoto: {photo['photographer']} / Pexels\nhttps://www.pexels.com")
+        current[key] = (question, [sample])
+        return True
+    except Exception as e:
+        print("Rasm xatosi:", type(e).__name__)
+        return False
+
 def ask(chat, user):
     key = (chat, user)
     bank = custom.get(where.get(key)) or BANKS.get(level.get(key))
     if not bank:
         choose_level(chat)
+        return
+    if PEXELS_KEY and level.get(key, "").endswith("Describe") and send_photo_task(chat, key):
         return
     left = [x for x in bank if x[0] not in done.setdefault(key, set())]
     if not left:
@@ -281,6 +414,7 @@ def handle(u):
         button = {"inline_keyboard": [[{"text": "📢 Kanalga a'zo bo'lish", "url": "https://t.me/" + CHANNEL}]]}
         call("sendMessage", chat_id=chat, text="Botdan foydalanish uchun kanalga a'zo bo'ling, keyin /start bosing.", reply_markup=json.dumps(button))
         return
+    where.setdefault(key, f"yakka-{user}")
     if "document" in m:
         load_file(chat, key, m["document"])
         return
@@ -288,7 +422,6 @@ def handle(u):
         leave(key)
         current.pop(key, None)
         level.pop(key, None)
-        score[key] = 0
         where[key] = f"yakka-{user}"
         choose_level(chat)
     elif text in ("/daraja", "🏠 Home"):
@@ -298,19 +431,27 @@ def handle(u):
         choose_level(chat)
     elif text == "▶️ Davom etish":
         ask(chat, user)
-    elif key in where and text in ("Beginner", "Elementary"):
+    elif text == "🏆 Reyting":
+        call("sendMessage", chat_id=chat, text=rating())
+    elif text in ("Beginner", "Elementary", "Intermediate"):
         group[key] = text
         current.pop(key, None)
-        keyboard = {"keyboard": [["📝 Grammar", "📖 Reading", "✍️ Writing"], ["📚 Vocabulary", "📒 Workbook"], ["🏠 Home"]], "resize_keyboard": True}
+        keyboard = {"keyboard": [["📝 Grammar", "📖 Reading", "✍️ Writing"], ["📚 Vocabulary", "📒 Workbook", "🖼 Describe"], ["🏠 Home"]], "resize_keyboard": True}
         call("sendMessage", chat_id=chat, text=f"{text}: bo'limni tanlang", reply_markup=json.dumps(keyboard))
-    elif key in group and text in ("📝 Grammar", "📖 Reading", "✍️ Writing", "📚 Vocabulary", "📒 Workbook"):
+    elif key in group and text in ("📝 Grammar", "📖 Reading", "✍️ Writing", "📚 Vocabulary", "📒 Workbook", "🖼 Describe"):
         level[key] = group[key] + " " + text
         ask(chat, user)
     elif key in current and not text.startswith("/"):
         answers = current[key][1]
-        if clean(text) in [clean(a) for a in answers]:
-            score[key] = score.get(key, 0) + 1
-            reply = f"✅ To'g'ri! Ball: {score[key]}"
+        if current[key][0] in DESCRIBE:
+            words = clean(text).split()
+            found = {w for w in words if w in DESCRIBE[current[key][0]] or w.rstrip("s") in DESCRIBE[current[key][0]]}
+            if len(words) < 25 or len(found) < 2:
+                call("sendMessage", chat_id=chat, text="✏️ To'liqroq yozing: kamida 25 ta so'z va rasmdagi 2 ta narsa yoki harakat.")
+                return
+            reply = f"✅ Yaxshi! Ball: {add_point(user, name)}\n\nNamuna: {answers[0]}\n\nℹ️ Grammatika tekshirilmaydi, namuna bilan solishtiring."
+        elif clean(text) in [clean(a) for a in answers]:
+            reply = f"✅ To'g'ri! Ball: {add_point(user, name)}"
         else:
             reply = f"❌ Noto'g'ri. To'g'ri javob: {answers[0]}"
         if current[key][0] in EXPLAIN:
@@ -321,6 +462,8 @@ def handle(u):
         except Exception:
             call("sendMessage", chat_id=chat, text=reply)
         ask(chat, user)
+    else:
+        choose_level(chat, "Bo'limni tanlang:")
 
 
 @app.get("/")
