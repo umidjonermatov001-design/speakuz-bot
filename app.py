@@ -264,7 +264,57 @@ def notify_passed(user, name, total):
     if chats:
         threading.Thread(target=send, daemon=True).start()
 
+# Bir martalik yangi yil konkursi: 31-dekabr 23:59 gacha (Toshkent vaqti)
+weekly, everyone, announced = {}, set(), set()
+NEW_YEAR = 1798761600  # 2027-01-01 00:00 (Toshkent)
+
+def local_time():
+    return time.time() + 5 * 3600
+
+def week_top(week, count):
+    if DB_URL:
+        rows = db("ZREVRANGE", f"speakuz:week:{week}", 0, count - 1, "WITHSCORES") or []
+        return [(db("HGET", "speakuz:names", rows[i]) or "O'quvchi", int(float(rows[i + 1]))) for i in range(0, len(rows), 2)]
+    scores = sorted(weekly.get(week, {}).items(), key=lambda x: -x[1])[:count]
+    return [(player[u], n) for u, n in scores]
+
+def winners(top):
+    return "\n".join(f"{MEDALS[i] if i < 3 else str(i + 1) + '.'} — {n}: {p} ball" for i, (n, p) in enumerate(top))
+
+def contest():
+    top = week_top(0, 10)
+    if local_time() >= NEW_YEAR:
+        return "🎯 Konkurs yakunlangan.\n\n" + (winners(top[:3]) if top else "Natijalar yo'q.")
+    days = int((NEW_YEAR - local_time()) // 86400)
+    left = f"{days} kun qoldi" if days else "bugun oxirgi kun"
+    body = winners(top) if top else "Hali hech kim ball yig'madi. Birinchi bo'ling!"
+    return f"🎯 Konkurs\n⏳ G'oliblar 31-dekabr 23:59 da aniqlanadi ({left})\n\n{body}"
+
+def finish_contest():
+    if local_time() < NEW_YEAR or 0 in announced:
+        return
+    announced.add(0)
+    top = week_top(0, 3)
+    if not top or (DB_URL and db("SET", "speakuz:announced:0", 1, "NX") != "OK"):
+        return
+    chats = {int(x) for x in (db("SMEMBERS", "speakuz:users") or [])} | everyone
+    text = f"🎉 Konkurs yakunlandi!\n\n{winners(top)}\n\nG'oliblarni tabriklaymiz! 👏 Yangi yilingiz muborak! 🎄"
+
+    def send():
+        for chat in chats:
+            try:
+                call("sendMessage", chat_id=chat, text=text)
+            except Exception:
+                pass  # botni bloklagan foydalanuvchi
+            time.sleep(0.05)
+
+    threading.Thread(target=send, daemon=True).start()
+
 def add_point(user, name):
+    if local_time() < NEW_YEAR:
+        points = weekly.setdefault(0, {})
+        points[user] = points.get(user, 0) + 1
+        db("ZINCRBY", "speakuz:week:0", 1, user)
     memory[user] = memory.get(user, 0) + 1
     player[user] = name
     saved = db("ZINCRBY", "speakuz:score", 1, user)
@@ -272,6 +322,16 @@ def add_point(user, name):
     total = int(float(saved)) if saved else memory[user]
     notify_passed(user, name, total)
     return total
+
+MEDALS = ["🥇 1-o'rin", "🥈 2-o'rin", "🥉 3-o'rin"]
+
+def medal(user):
+    # to'g'ri javobdan keyin: o'quvchi kuchli uchlikda bo'lsa, o'rnini aytamiz
+    place = db("ZREVRANK", "speakuz:score", user)
+    if place is None:
+        order = sorted(memory, key=lambda u: -memory[u])
+        place = order.index(user) if user in order else 99
+    return f"\n{MEDALS[place]}! Barakalla! 🎉" if place < 3 else ""
 
 def rating():
     rows = db("ZREVRANGE", "speakuz:score", 0, 9, "WITHSCORES")
@@ -281,7 +341,7 @@ def rating():
         top = [(player[u], n) for u, n in sorted(memory.items(), key=lambda x: -x[1])[:10]]
     if not top:
         return "🏆 Reytingda hali hech kim yo'q. Birinchi bo'ling!"
-    return "🏆 Eng yaxshi 10 talik:\n\n" + "\n".join(f"{i}. {n}: {p} ball" for i, (n, p) in enumerate(top, 1)) + "\n\n🔒 Username'ingizni yashirish: /yashirin"
+    return "🏆 Eng yaxshi 10 talik:\n\n" + "\n".join(f"{MEDALS[i] if i < 3 else str(i + 1) + '-o\'rin'} — {n}: {p} ball" for i, (n, p) in enumerate(top)) + "\n\n🔒 Username'ingizni yashirish: /yashirin"
 
 current = {}
 rooms, where, names = {}, {}, {}
@@ -307,7 +367,7 @@ def enter(key, code):
 custom, level, done = {}, {}, {}
 
 def choose_level(chat, text="🛠 Muammo bo'lsa: @ermatovv_701\n\nBo'limni tanlang:"):
-    keyboard = {"keyboard": [["Beginner", "Elementary"], ["Intermediate", "🏆 Reyting"]], "resize_keyboard": True}
+    keyboard = {"keyboard": [["Beginner", "Elementary"], ["Intermediate", "🏆 Reyting"], ["🎯 Konkurs"]], "resize_keyboard": True}
     call("sendMessage", chat_id=chat, text=text, reply_markup=json.dumps(keyboard))
 
 def subscribed(user):
@@ -458,6 +518,10 @@ def handle(u):
         call("sendMessage", chat_id=chat, text="Botdan foydalanish uchun kanalga a'zo bo'ling, keyin /start bosing.", reply_markup=json.dumps(button))
         return
     where.setdefault(key, f"yakka-{user}")
+    finish_contest()
+    if user not in everyone:
+        everyone.add(user)
+        db("SADD", "speakuz:users", user)
     if "document" in m:
         load_file(chat, key, m["document"])
         return
@@ -481,6 +545,8 @@ def handle(u):
             player[user] = name
         db("HSET", "speakuz:names", user, name)
         call("sendMessage", chat_id=chat, text="🔒 Endi reytingda faqat ismingiz ko'rinadi.")
+    elif text == "🎯 Konkurs":
+        call("sendMessage", chat_id=chat, text=contest())
     elif text == "🏆 Reyting":
         call("sendMessage", chat_id=chat, text=rating())
     elif text in ("Beginner", "Elementary", "Intermediate"):
@@ -506,6 +572,8 @@ def handle(u):
             reply = f"❌ Noto'g'ri. To'g'ri javob: {answers[0]}"
         if current[key][0] in EXPLAIN:
             reply += "\n\n💡 " + EXPLAIN[current[key][0]]
+        if reply.startswith("✅"):
+            reply += medal(user)
         try:
             effect = {"message_effect_id": "5046509860389126442"} if reply.startswith("✅") else {}
             call("sendMessage", chat_id=chat, text=reply, **effect)
@@ -518,6 +586,9 @@ def handle(u):
 
 @app.get("/")
 def home():
+    # UptimeRobot har 5 daqiqada shu yerga kiradi, konkurs shunda o'z vaqtida yakunlanadi
+    with lock:
+        finish_contest()
     return "Bot ishlayapti"
 
 
