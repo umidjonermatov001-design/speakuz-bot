@@ -265,9 +265,9 @@ def notify_passed(user, name, total):
     if chats:
         threading.Thread(target=send, daemon=True).start()
 
-# Bir martalik yangi yil konkursi: 31-dekabr 23:59 gacha (Toshkent vaqti)
+# Bir martalik yangi yil konkursi: 30-dekabr 10:00 gacha (Toshkent vaqti)
 weekly, everyone, announced = {}, set(), set()
-NEW_YEAR = 1798761600  # 2027-01-01 00:00 (Toshkent)
+NEW_YEAR = 1798624800  # konkurs tugashi: 2026-12-30 10:00 (Toshkent)
 
 def local_time():
     return time.time() + 5 * 3600
@@ -289,7 +289,7 @@ def contest():
     days = int((NEW_YEAR - local_time()) // 86400)
     left = f"{days} kun qoldi" if days else "bugun oxirgi kun"
     body = winners(top) if top else "Hali hech kim ball yig'madi. Birinchi bo'ling!"
-    return f"🎯 Konkurs\n⏳ G'oliblar 31-dekabr 23:59 da aniqlanadi ({left})\n\n{body}"
+    return f"🎯 Konkurs\n⏳ G'oliblar 30-dekabr 10:00 da aniqlanadi ({left})\n\n{body}"
 
 CYR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ",
     "a b v g d e yo j z i y k l m n o p r s t u f x ts ch sh sh ' i  e yu ya o' q g' h".split(" ")))
@@ -336,7 +336,7 @@ def certificate(name, place, points):
     write(800, 798, str(place), 110, navy, 3)
     write(355, 850, "Tabriklaymiz!", 52, main, 1)
     write(355, 915, "Bilimingiz ziyoda bo'lsin", 32, "#555a70")
-    write(1245, 850, "31-dekabr, 2026", 44, navy)
+    write(1245, 850, "30-dekabr, 2026", 44, navy)
     write(1245, 915, "@speakingUz7", 34, "#555a70")
     out = io.BytesIO()
     img.save(out, "PNG")
@@ -438,61 +438,6 @@ def rating():
     if not top:
         return "🏆 Reytingda hali hech kim yo'q. Birinchi bo'ling!"
     return "🏆 Eng yaxshi 10 talik:\n\n" + "\n".join(f"{MEDALS[i] if i < 3 else str(i + 1) + '-o\'rin'} — {n}: {p} ball" for i, (n, p) in enumerate(top)) + "\n\n🔒 Username'ingizni yashirish: /yashirin"
-
-# Haftalik so'rovnoma: har dushanba 20:00 da (Toshkent vaqti)
-ADMIN = "ermatovv_701"  # natijani faqat shu username ko'radi: /sorovnoma
-SURVEY_START = 4 * 86400 + 20 * 3600  # 1970-yil 5-yanvar, dushanba 20:00
-surveyed, votes = set(), {}
-
-def survey_week():
-    return int((local_time() - SURVEY_START) // 604800)
-
-def weekly_survey():
-    week = survey_week()
-    # faqat dushanba 20:00-23:00 oralig'ida, haftasiga bir marta
-    if (local_time() - SURVEY_START) % 604800 >= 3 * 3600 or week in surveyed:
-        return
-    if DB_URL and db("SET", f"speakuz:survey:sent:{week}", 1, "NX", "EX", 1209600) != "OK":
-        return
-    surveyed.add(week)
-    chats = {int(x) for x in (db("SMEMBERS", "speakuz:users") or [])} | everyone
-    keyboard = json.dumps({"inline_keyboard": [[
-        {"text": "👍 Ha, yaxshi", "callback_data": f"survey:{week}:yes"},
-        {"text": "👎 Yo'q", "callback_data": f"survey:{week}:no"},
-    ]]})
-
-    def send():
-        for chat in chats:
-            try:
-                call("sendMessage", chat_id=chat, text="📊 Botimiz sizga yoqyaptimi?", reply_markup=keyboard)
-            except Exception:
-                pass  # botni bloklagan foydalanuvchi
-            time.sleep(0.05)
-
-    threading.Thread(target=send, daemon=True).start()
-
-def survey_answer(query):
-    parts = query.get("data", "").split(":")
-    if len(parts) != 3 or parts[0] != "survey" or parts[2] not in ("yes", "no"):
-        return
-    _, week, answer = parts
-    user = query["from"]["id"]
-    votes.setdefault(int(week), {})[user] = answer
-    db("HSET", f"speakuz:survey:votes:{week}", user, answer)
-    call("answerCallbackQuery", callback_query_id=query["id"])
-    text = ("😊 Rahmat! Sizga yoqqanidan xursandmiz." if answer == "yes"
-            else f"🙏 Rahmat! Nimani yaxshilashimiz kerakligini @{ADMIN} ga yozing.")
-    message = query["message"]
-    call("editMessageText", chat_id=message["chat"]["id"], message_id=message["message_id"], text=text)
-
-def survey_results():
-    # shu haftada so'rovnoma hali yuborilmagan bo'lsa, o'tgan haftanikini ko'rsatadi
-    week = survey_week()
-    for w in (week, week - 1):
-        answers = db("HVALS", f"speakuz:survey:votes:{w}") or list(votes.get(w, {}).values())
-        if answers:
-            return f"📊 So'rovnoma natijasi:\n\n👍 Ha: {answers.count('yes')}\n👎 Yo'q: {answers.count('no')}"
-    return "📊 Hali javob yo'q."
 
 current = {}
 rooms, where, names = {}, {}, {}
@@ -655,9 +600,6 @@ def label(user, sender):
     return f"{name} (@{username})"
 
 def handle(u):
-    if "callback_query" in u:
-        survey_answer(u["callback_query"])
-        return
     m = u.get("message", {})
     if ("text" not in m and "document" not in m) or "from" not in m:
         return
@@ -673,7 +615,6 @@ def handle(u):
         return
     where.setdefault(key, f"yakka-{user}")
     finish_contest()
-    weekly_survey()
     if user not in everyone:
         everyone.add(user)
         db("SADD", "speakuz:users", user)
@@ -705,8 +646,6 @@ def handle(u):
     elif text == "/sertifikat":
         if not send_certificate(user):
             call("sendMessage", chat_id=chat, text="Sertifikat konkurs tugagach, 1–3-o'rin g'oliblariga beriladi.")
-    elif text == "/sorovnoma" and m["from"].get("username") == ADMIN:
-        call("sendMessage", chat_id=chat, text=survey_results())
     elif text == "🏆 Reyting":
         call("sendMessage", chat_id=chat, text=rating())
     elif text in ("Beginner", "Elementary", "Intermediate"):
@@ -746,10 +685,9 @@ def handle(u):
 
 @app.get("/")
 def home():
-    # UptimeRobot har 5 daqiqada shu yerga kiradi, konkurs va so'rovnoma shunda o'z vaqtida ishlaydi
+    # UptimeRobot har 5 daqiqada shu yerga kiradi, konkurs shunda o'z vaqtida yakunlanadi
     with lock:
         finish_contest()
-        weekly_survey()
     return "Bot ishlayapti"
 
 
@@ -766,8 +704,7 @@ def webhook():
 
 
 if WEBHOOK_URL:
-    call("setWebhook", url=WEBHOOK_URL + "/webhook", secret_token=SECRET,
-         allowed_updates=json.dumps(["message", "callback_query"]))
+    call("setWebhook", url=WEBHOOK_URL + "/webhook", secret_token=SECRET)
     print("Webhook o'rnatildi. Obuna kanali: @" + CHANNEL)
 else:
     print("WEBHOOK_URL berilmagan: Telegram xabarlari kelmaydi.")
