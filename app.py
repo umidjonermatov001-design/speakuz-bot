@@ -3,7 +3,7 @@ Kerak: pip install flask gunicorn
 Muhit o'zgaruvchilari: BOT_TOKEN, WEBHOOK_URL (masalan https://sizning-sayt.onrender.com)
 Serverda ishga tushirish: gunicorn -w 1 --threads 4 app:app
 """
-import io, threading, time, json, os, random, re, hashlib, urllib.parse, urllib.request
+import io, subprocess, tempfile, threading, time, json, os, random, re, hashlib, urllib.parse, urllib.request
 from flask import Flask, request
 from PIL import Image, ImageDraw, ImageFont
 
@@ -153,6 +153,9 @@ V_TEXT = {
     "Elementary": "ob-havo=weather;sayohat=journey;kutubxona=library;qo‘shni=neighbour;xavfli=dangerous;foydali=useful;oshxona=kitchen;shifoxona=hospital;qarz olmoq=borrow;unutmoq=forget;tanlamoq=choose;erta=early;qimmat=expensive;bo‘sh=empty;mashhur=famous;muvaffaqiyat=success;tajriba=experience;atrof-muhit=environment;havoli shar=balloon;aeroport=airport;chipta=ticket;tog‘=mountain;daryo=river;rivojlantirmoq=develop;yaxshilamoq=improve;qaror=decision;imkoniyat=opportunity;mas’uliyat=responsibility;ishonchli=reliable;saxiy=generous;qat’iyatli=determined;zarur=necessary;maslahat=advice;erishmoq=achieve;oldini olmoq=prevent",
 }
 V_TEXT["Intermediate"] = "dalil=evidence;tadqiqot=research;ta’sir=influence;muammo=issue;yechim=solution;jamiyat=society;iqtisodiyot=economy;ifloslanish=pollution;kamaytirmoq=reduce;oshirmoq=increase;taqqoslamoq=compare;ishontirmoq=persuade;istamaygina=reluctantly;sinchkov=meticulous;mo‘l=plentiful;kamyob=scarce"
+V_TEXT["Beginner"] += ";non=bread;sut=milk;tuxum=egg;baliq=fish;go‘sht=meat;choy=tea;qoshiq=spoon;stul=chair;deraza=window;eshik=door;qo‘l=hand;oyoq=foot;ko‘z=eye;quloq=ear;burun=nose;og‘iz=mouth;qizil=red;yashil=green;sariq=yellow;oq=white;qora=black;katta=big;kichik=small;issiq=hot;sovuq=cold"
+V_TEXT["Elementary"] += ";xarita=map;sayohat=journey;ob-havo=weather;sog‘liq=health;shifoxona=hospital;kasallik=illness;sovg‘a=present;bayram=holiday;qo‘shiq=song;rasm=picture;xat=letter;javob=answer;savol=question;qimmat=expensive;arzon=cheap;xavfli=dangerous;foydali=useful;mashhur=famous;bo‘sh=empty;og‘ir=heavy"
+V_TEXT["Intermediate"] += ";tajriba=experience;yutuq=achievement;imkoniyat=opportunity;mas’uliyat=responsibility;muhit=environment;afzallik=advantage;kamchilik=drawback;maqsad=purpose;ishonchli=reliable;samarali=efficient;saxiy=generous;qaysar=stubborn;yaxshilamoq=improve;rivojlantirmoq=develop;oldini olmoq=prevent;tavsiya qilmoq=recommend"
 for name, text in V_TEXT.items():
     BANKS[name + " 📚 Vocabulary"] = [("📚 " + uz + " — inglizchada?", [en]) for uz, en in (x.split("=") for x in text.split(";"))]
 
@@ -342,16 +345,17 @@ def certificate(name, place, points):
     img.save(out, "PNG")
     return out.getvalue()
 
-def send_file(chat, data, caption):
+def send_file(chat, data, caption, method="sendPhoto", field="photo", filename="sertifikat.png", kind="image/png"):
     mark = "speakuz-boundary-7f3a"
     body = b""
     for key, value in (("chat_id", chat), ("caption", caption)):
         body += f'--{mark}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
-    body += (f'--{mark}\r\nContent-Disposition: form-data; name="photo"; filename="sertifikat.png"\r\n'
-             "Content-Type: image/png\r\n\r\n").encode() + data + f"\r\n--{mark}--\r\n".encode()
-    req = urllib.request.Request(f"https://api.telegram.org/bot{TOKEN}/sendPhoto", body,
+    body += (f'--{mark}\r\nContent-Disposition: form-data; name="{field}"; filename="{filename}"\r\n'
+             f"Content-Type: {kind}\r\n\r\n").encode() + data + f"\r\n--{mark}--\r\n".encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{TOKEN}/{method}", body,
                                  {"Content-Type": f"multipart/form-data; boundary={mark}"})
-    urllib.request.urlopen(req, timeout=30).close()
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r).get("result") or {}
 
 def winner_ids():
     if DB_URL:
@@ -381,6 +385,128 @@ def send_certificate(user):
     except Exception as e:
         print("Sertifikat xatosi:", type(e).__name__)
         return False
+
+# tabrik ikki marta: 31-dekabr 07:00 da va yarim tunda 00:00 da (Toshkent)
+GREET_TIMES = (1798700400, 1798761600)
+greeted = set()
+
+def greeting_card(name, frame=0):
+    img = Image.new("RGB", (1080, 1350), "#10285c")
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(7)
+    for _ in range(170):
+        x, y, r = rnd.randint(0, 1080), rnd.randint(0, 1350), rnd.randint(3, 8)
+        y = (y + frame * 45) % 1350
+        d.ellipse((x - r, y - r, x + r, y + r), fill="#ffffff")
+
+    def write(y, text, size, color):
+        while size > 30 and d.textlength(text, font=ImageFont.load_default(size)) > 960:
+            size -= 4
+        d.text((540, y), text, font=ImageFont.load_default(size), fill=color, anchor="mm",
+               stroke_width=2 if size > 60 else 0, stroke_fill=color)
+
+    write(120, "YANGI YILINGIZ", 100, "#ffffff")
+    write(240, "MUBORAK!", 130, "#ffd23f")
+    d.rounded_rectangle((70, 370, 1010, 560), 40, fill="#ffffff")
+    write(465, latin(name), 110, "#c2185b")
+    write(630, "SpeakUz bot sizni tabriklaydi!", 52, "#ffffff")
+    # archa
+    for top, half in ((760, 100), (850, 130), (950, 160)):
+        d.polygon([(850, top), (850 - half, top + 170), (850 + half, top + 170)], fill="#1f9d55")
+    d.rectangle((828, 1120, 872, 1180), fill="#8d5a2b")
+    for x, y, c in ((850, 860, "#ff5d8f"), (800, 970, "#ffd23f"), (900, 1010, "#3ddcff"), (840, 1080, "#ff5d8f")):
+        d.ellipse((x - 17, y - 17, x + 17, y + 17), fill=c)
+    # qo'l silkitayotgan bola
+    wave = (0, 25, 45, 25, 0, -20)[frame % 6]  # qo'l silkitish
+    d.line((380, 1060, 470 + wave, 920), fill="#e53950", width=48)
+    d.ellipse((445 + wave, 885, 500 + wave, 940), fill="#f6c7a0")
+    d.line((250, 1060, 180, 1150), fill="#e53950", width=48)
+    d.rounded_rectangle((240, 1010, 390, 1210), 55, fill="#e53950")
+    d.rectangle((258, 1190, 298, 1285), fill="#2b3a67")
+    d.rectangle((332, 1190, 372, 1285), fill="#2b3a67")
+    d.ellipse((220, 830, 410, 1020), fill="#f6c7a0")
+    d.polygon([(225, 880), (405, 880), (350, 750)], fill="#e53950")
+    d.ellipse((328, 728, 372, 772), fill="#ffffff")
+    d.rounded_rectangle((212, 862, 418, 892), 15, fill="#ffffff")
+    for x in (275, 350):
+        d.ellipse((x - 11, 922, x + 11, 946), fill="#222222")
+    d.arc((268, 935, 362, 990), 20, 160, fill="#a8324a", width=9)
+    # bolaning gapi
+    d.polygon([(520, 800), (600, 790), (440, 870)], fill="#ffffff")
+    d.rounded_rectangle((440, 690, 700, 800), 45, fill="#ffffff")
+    d.text((570, 725), "Happy New", font=ImageFont.load_default(38), fill="#10285c", anchor="mm")
+    d.text((570, 767), "Year!", font=ImageFont.load_default(38), fill="#10285c", anchor="mm")
+    write(1315, "@speakingUz7", 34, "#ffffff")
+    return img
+
+VIDEO_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tabrik.mp4")
+video_id = {}
+
+def voice_video(name):
+    # ismi aytilgan o'zbekcha ovozli video (ovoz: edge-tts, video: ffmpeg)
+    import edge_tts
+    import imageio_ffmpeg
+    speech = (f"Yangi yilingiz muborak, {latin(name)}! Speak Uz boti sizni tabriklaydi. "
+              "Yangi yilda sizga omad, sog'liq va yangi bilimlar tilaymiz!")
+    with tempfile.TemporaryDirectory() as folder:
+        audio, video = os.path.join(folder, "ovoz.mp3"), os.path.join(folder, "tabrik.mp4")
+        edge_tts.Communicate(speech, "uz-UZ-MadinaNeural").save_sync(audio)
+        for i in range(6):
+            greeting_card(name, i).resize((720, 900)).save(os.path.join(folder, f"f{i}.png"))
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-stream_loop", "-1",
+                        "-framerate", "6", "-i", os.path.join(folder, "f%d.png"), "-i", audio, "-shortest",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-r", "12", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", video], check=True, timeout=120)
+        with open(video, "rb") as f:
+            return f.read()
+
+def send_greeting(chat, name):
+    # tabrik.mp4 bo'lsa o'sha video, bo'lmasa ismi yozilgan harakatli tabrik
+    caption = f"🎄 Happy New Year, {name}! SpeakUz bot sizni yangi yil bilan tabriklaydi! 2027-yil omad, sog'liq va yangi bilimlar olib kelsin! 🎉"
+    try:
+        send_file(chat, voice_video(name), caption, "sendVideo", "video", "tabrik.mp4", "video/mp4")
+        return
+    except Exception as e:
+        print("Ovozli video xatosi:", type(e).__name__)  # zaxira variant yuboriladi
+    try:
+        if "id" in video_id:
+            call("sendVideo", chat_id=chat, video=video_id["id"], caption=caption)
+        elif os.path.exists(VIDEO_FILE):
+            with open(VIDEO_FILE, "rb") as f:
+                result = send_file(chat, f.read(), caption, "sendVideo", "video", "tabrik.mp4", "video/mp4")
+            if result.get("video"):
+                video_id["id"] = result["video"]["file_id"]
+        else:
+            frames = [greeting_card(name, i).resize((540, 675)) for i in range(6)]
+            out = io.BytesIO()
+            frames[0].save(out, "GIF", save_all=True, append_images=frames[1:], duration=180, loop=0)
+            send_file(chat, out.getvalue(), caption, "sendAnimation", "animation", "tabrik.gif", "image/gif")
+    except Exception as e:
+        print("Tabrik xatosi:", type(e).__name__)
+
+def new_year_greetings():
+    now = local_time()
+    due = [t for t in GREET_TIMES if t <= now < t + 6 * 3600]
+    if not due or due[-1] in greeted:
+        return
+    greeted.add(due[-1])
+    if DB_URL and db("SET", f"speakuz:greeted:{due[-1]}", 1, "NX") != "OK":
+        return
+    chats = {int(x) for x in (db("SMEMBERS", "speakuz:users") or [])} | everyone
+
+    def send():
+        for chat in chats:
+            name = (db("HGET", "speakuz:names", chat) or player.get(chat, "Aziz o'quvchi")).split(" (@")[0]
+            if due[-1] == GREET_TIMES[0]:  # ertalab faqat matnli xabar
+                try:
+                    call("sendMessage", chat_id=chat, text=f"🎄 {name}, yangi yilingiz kirib kelyapti! Bugun yarim tunda sizga sovg'amiz bor 🎁")
+                except Exception:
+                    pass
+            else:
+                send_greeting(chat, name)
+            time.sleep(0.1)
+
+    threading.Thread(target=send, daemon=True).start()
 
 def finish_contest():
     if local_time() < NEW_YEAR or 0 in announced:
@@ -437,7 +563,7 @@ def rating():
         top = [(player[u], n) for u, n in sorted(memory.items(), key=lambda x: -x[1])[:10]]
     if not top:
         return "🏆 Reytingda hali hech kim yo'q. Birinchi bo'ling!"
-    return "🏆 Eng yaxshi 10 talik:\n\n" + "\n".join(f"{MEDALS[i] if i < 3 else str(i + 1) + '-o\'rin'} — {n}: {p} ball" for i, (n, p) in enumerate(top)) + "\n\n🔒 Username'ingizni yashirish: /yashirin"
+    return "🏆 Eng yaxshi 10 talik:\n\n" + "\n".join(f"{MEDALS[i] if i < 3 else str(i + 1) + '-o\'rin'} — {n}: {p} ball" for i, (n, p) in enumerate(top))
 
 current = {}
 rooms, where, names = {}, {}, {}
@@ -463,7 +589,7 @@ def enter(key, code):
 custom, level, done = {}, {}, {}
 
 def choose_level(chat, text="🛠 Muammo bo'lsa: @ermatovv_701\n\nBo'limni tanlang:"):
-    keyboard = {"keyboard": [["Beginner", "Elementary"], ["Intermediate", "🏆 Reyting"], ["🎯 Konkurs"]], "resize_keyboard": True}
+    keyboard = {"keyboard": [["Beginner", "Elementary"], ["Intermediate", "🏆 Reyting"], ["🎲 Omadli savol", "⚔️ Duel"]], "resize_keyboard": True}
     call("sendMessage", chat_id=chat, text=text, reply_markup=json.dumps(keyboard))
 
 def subscribed(user):
@@ -545,9 +671,9 @@ def send_photo_task(chat, key):
             req = urllib.request.Request(url, headers={"Authorization": PEXELS_KEY, "User-Agent": "speakuz-bot"})
             with urllib.request.urlopen(req, timeout=15) as r:
                 photo_cache[topic] = json.load(r)["photos"]
-        seen = done.setdefault(key, set())
-        photo = random.choice([x for x in photo_cache[topic] if x["id"] not in seen] or photo_cache[topic])
-        seen.add(photo["id"])
+        seen = seen_questions(key)
+        photo = random.choice([x for x in photo_cache[topic] if f"photo:{x['id']}" not in seen])
+        mark(key, f"photo:{photo['id']}")
         question = f"photo:{photo['id']}"
         sample = photo.get("alt") or topic
         DESCRIBE[question] = set(TOPICS[topic]) | {topic} | {w for w in clean(sample).split() if len(w) > 3}
@@ -561,6 +687,177 @@ def send_photo_task(chat, key):
         print("Rasm xatosi:", type(e).__name__)
         return False
 
+# har bir bo'limdan takror savollarni olib tashlaymiz
+for _name in BANKS:
+    BANKS[_name] = list({x[0]: x for x in BANKS[_name]}.values())
+
+# Omadli savol: kuniga bir marta, 20 ball
+LUCKY = "🎲 Omadli savol"
+# Qiziqarli savollar: variantlar bir-biridan keskin farq qiladi
+LUCKY_TEXT = """Which animal sleeps standing up?|A horse|A fish,A snake,A frog
+What has keys but can't open doors?|A piano|A car,A castle,A banana
+You see it at night, but not in your bag. What is it?|The moon|A pencil,A sandwich,A shoe
+"It's raining cats and dogs" means...|It's raining heavily|I love pets,The zoo is open,My dog is wet
+"A piece of cake" means...|Very easy|Very hungry,A birthday,Very expensive
+What gets wetter the more it dries?|A towel|The sun,A chair,A phone
+Which is the fastest land animal?|A cheetah|A turtle,An elephant,A penguin
+"Break a leg!" means...|Good luck|Go to hospital,Stop running,Sit down
+Where do you buy medicine?|At a pharmacy|At a library,At a stadium,At a farm
+What do bees make?|Honey|Bread,Paper,Glass
+What has hands but can't clap?|A clock|A baby,A teacher,A monkey
+"I'm feeling blue" means...|I am sad|I am painting,I am swimming,I am a sailor
+Who flies a plane?|A pilot|A baker,A dentist,A farmer
+Which month can have 29 days only in some years?|February|July,October,December
+"Once in a blue moon" means...|Very rarely|Every night,At midnight,In winter"""
+BANKS[LUCKY] = []
+for _line in LUCKY_TEXT.split("\n"):
+    _q, _a, _w = _line.split("|")
+    _q = "🎲 " + _q
+    BANKS[LUCKY].append((_q, [_a]))
+    WRONG[_q] = _w.split(",")
+
+# Duel: ikki o'quvchiga bir xil 5 ta savol
+DUEL = "⚔️ Duel"
+DUEL_TEXT = """What has a face and two hands but no arms?|A clock|A doll,A robot,A tree
+Which bird cannot fly?|A penguin|An eagle,A pigeon,A parrot
+"Hold your horses" means...|Wait a moment|Buy a farm,Run faster,Feed the animals
+What do you use when it rains?|An umbrella|A fridge,A pillow,A ruler
+Which planet is called the Red Planet?|Mars|Venus,Jupiter,The Moon
+"Spill the beans" means...|Tell a secret|Cook dinner,Clean the floor,Plant a garden
+Where can you see many books?|In a library|In a bakery,In a garage,In a pool
+What has a neck but no head?|A bottle|A giraffe,A spoon,A carpet
+"Under the weather" means...|Feeling ill|Standing in rain,Very happy,Flying a kite
+Which animal says "meow"?|A cat|A cow,A duck,A lion
+Who works in a kitchen?|A chef|A judge,A sailor,A painter
+"Hit the books" means...|Study hard|Get angry,Sell books,Go to sleep
+What goes up but never comes down?|Your age|A ball,A lift,A bird
+What is frozen water?|Ice|Sand,Smoke,Oil
+"It costs an arm and a leg" means...|Very expensive|Very painful,Very small,Very old
+What has many teeth but never eats?|A comb|A shark,A crocodile,A baby
+Which season comes after winter?|Spring|Autumn,Summer,Monday
+"Couch potato" means...|A lazy person|A vegetable soup,A new sofa,A farmer
+What can you catch but not throw?|A cold|A ball,A stone,A shoe
+Which fruit is yellow and curved?|A banana|A grape,A cherry,A coconut"""
+DUELS = []
+for _line in DUEL_TEXT.split("\n"):
+    _q, _a, _w = _line.split("|")
+    DUELS.append((_q, _a, _w.split(",")))
+store = {}
+
+def kv_get(k):
+    value = db("GET", k) if DB_URL else store.get(k)
+    return json.loads(value) if value else None
+
+def kv_set(k, value):
+    if DB_URL:
+        db("SET", k, json.dumps(value), "EX", 86400)
+    else:
+        store[k] = json.dumps(value)
+
+def duel_ask(chat, user, duel, code):
+    p = duel["players"][str(user)]
+    question, answer, wrong = DUELS[duel["q"][p["n"]]]
+    options = wrong + [answer]
+    random.shuffle(options)
+    p["options"] = options
+    kv_set("speakuz:duel:" + code, duel)
+    keyboard = {"keyboard": [options[:2], options[2:], ["🏠 Home"]], "resize_keyboard": True}
+    call("sendMessage", chat_id=chat, text=f"⚔️ {p['n'] + 1}/5\n\n{question}", reply_markup=json.dumps(keyboard))
+
+def duel_join(chat, user, name, code):
+    duel = kv_get("speakuz:duel:" + code)
+    if not duel:
+        choose_level(chat, "Bu duel topilmadi yoki muddati tugagan.")
+        return
+    players = duel["players"]
+    if str(user) not in players:
+        if len(players) >= 2:
+            choose_level(chat, "Bu duelda allaqachon ikki kishi bor.")
+            return
+        players[str(user)] = {"name": name, "n": 0, "ok": 0, "start": time.time(), "time": 0}
+    if players[str(user)]["n"] >= 5:
+        choose_level(chat, "Siz bu duelni tugatgansiz.")
+        return
+    kv_set(f"speakuz:playing:{user}", code)
+    duel_ask(chat, user, duel, code)
+
+def duel_start(chat, user, name):
+    code = os.urandom(5).hex()
+    kv_set("speakuz:duel:" + code, {"q": random.sample(range(len(DUELS)), 5), "players": {}})
+    with urllib.request.urlopen(f"https://api.telegram.org/bot{TOKEN}/getMe", b"", timeout=15) as r:
+        bot = json.load(r)["result"]["username"]
+    call("sendMessage", chat_id=chat, text=f"⚔️ Duel! Quyidagi havolani do'stingizga yuboring:\n\nhttps://t.me/{bot}?start=duel_{code}")
+    duel_join(chat, user, name, code)
+
+def duel_finish(duel):
+    (a, x), (b, y) = duel["players"].items()
+    rank = lambda p: (p["ok"], -p["time"])
+    win = None if rank(x) == rank(y) else (a, x) if rank(x) > rank(y) else (b, y)
+    lines = f"⚔️ Duel natijasi\n\n{x['name']}: {x['ok']}/5 ({int(x['time'])} s)\n{y['name']}: {y['ok']}/5 ({int(y['time'])} s)\n\n"
+    lines += f"🏆 G'olib: {win[1]['name']}!" if win else "🤝 Durang!"
+    if win:
+        day = f"speakuz:duelwins:{win[0]}:{int(local_time() // 86400)}"
+        wins = (kv_get(day) or 0) + 1
+        kv_set(day, wins)
+        if wins <= 3:
+            add_point(int(win[0]), win[1]["name"], 10)
+            lines += " +10 ball"
+    for player_id in (a, b):
+        try:
+            choose_level(int(player_id), lines)
+        except Exception:
+            pass
+
+def duel_answer(chat, user, text):
+    code = kv_get(f"speakuz:playing:{user}")
+    if not code:
+        return False
+    duel = kv_get("speakuz:duel:" + code)
+    p = duel and duel["players"].get(str(user))
+    if not p or text not in p.get("options", []):
+        kv_set(f"speakuz:playing:{user}", "")  # boshqa tugma bosildi: dueldan chiqildi
+        return False
+    right = text == DUELS[duel["q"][p["n"]]][1]
+    p["ok"] += right
+    p["n"] += 1
+    call("sendMessage", chat_id=chat, text="✅ To'g'ri!" if right else "❌ Noto'g'ri.")
+    if p["n"] < 5:
+        duel_ask(chat, user, duel, code)
+        return True
+    p["time"] = time.time() - p["start"]
+    kv_set("speakuz:duel:" + code, duel)
+    kv_set(f"speakuz:playing:{user}", "")
+    if len(duel["players"]) == 2 and all(q["n"] >= 5 for q in duel["players"].values()):
+        duel_finish(duel)
+    else:
+        choose_level(chat, f"Siz tugatdingiz: {p['ok']}/5. Do'stingiz tugatgach, natija keladi ⏳")
+    return True
+
+lucky_used = {}
+
+def take_lucky(user):
+    # bugungi imkoniyatni oladi; bugun olingan bo'lsa False
+    day = int(local_time() // 86400)
+    if DB_URL:
+        return db("SET", f"speakuz:lucky:{user}:{day}", 1, "NX", "EX", 172800) == "OK"
+    if lucky_used.get(user) == day:
+        return False
+    lucky_used[user] = day
+    return True
+
+def seen_questions(key):
+    # berilgan savollar bazada saqlanadi, qayta deploy bo'lsa ham qaytmaydi
+    if key not in done:
+        done[key] = set(db("SMEMBERS", f"speakuz:done:{key[1]}") or [])
+    return done[key]
+
+def mark(key, item):
+    seen_questions(key).add(item)
+    db("SADD", f"speakuz:done:{key[1]}", item)
+
+def fingerprint(question):
+    return hashlib.sha256(question.encode()).hexdigest()[:16]
+
 def ask(chat, user):
     key = (chat, user)
     bank = custom.get(where.get(key)) or BANKS.get(level.get(key))
@@ -569,15 +866,24 @@ def ask(chat, user):
         return
     if PEXELS_KEY and level.get(key, "").endswith("Describe") and send_photo_task(chat, key):
         return
-    left = [x for x in bank if x[0] not in done.setdefault(key, set())]
+    if level.get(key) == LUCKY:
+        if all(fingerprint(x[0]) in seen_questions(key) for x in bank):
+            level.pop(key, None)
+            choose_level(chat, "🎲 Omadli savollar tugadi, tez orada yangilari qo'shiladi!")
+            return
+        if not take_lucky(user):
+            level.pop(key, None)
+            choose_level(chat, "🎲 Bugungi omadli savolni oldingiz. Ertaga yana keling!")
+            return
+    seen = seen_questions(key)
+    left = [x for x in bank if fingerprint(x[0]) not in seen]
     if not left:
         current.pop(key, None)
-        done[key] -= {x[0] for x in bank}
         level.pop(key, None)
-        choose_level(chat, "🏁 Bu savollar tugadi! Boshqa bo'limni tanlang:")
+        choose_level(chat, "🏁 Bu bo'limdagi hamma savolni yechdingiz! Tez orada yangilari qo'shiladi. Boshqa bo'limni tanlang:")
         return
     current[key] = q = random.choice(left)
-    done[key].add(q[0])
+    mark(key, fingerprint(q[0]))
     wrong = (not custom.get(where.get(key)) and WRONG.get(q[0])) or list({a[0] for _, a in bank} - {q[1][0]})
     options = random.sample(wrong, min(3, len(wrong))) + [q[1][0]]
     random.shuffle(options)
@@ -589,18 +895,13 @@ def ask(chat, user):
     call("sendMessage", chat_id=chat, text="❓ " + q[0] + "\n\n⏱ 30 soniya", reply_markup=json.dumps(keyboard))
     start_timer(chat, user)
 
-hidden = set()
-
 def label(user, sender):
-    # reytingda ko'rinadigan ism: username bo'lsa va yashirmagan bo'lsa, havolasi bilan
-    name = sender.get("first_name", "Foydalanuvchi")
-    username = sender.get("username")
-    if not username or user in hidden or db("SISMEMBER", "speakuz:hidden", user):
-        return name
-    return f"{name} (@{username})"
+    return sender.get("first_name", "Foydalanuvchi")
 
 def worth(key):
-    # Reading va Workbook: 5 ball, qolgan bo'limlar: 1 ball
+    # Omadli savol: 20 ball, Reading va Workbook: 5 ball, qolgan bo'limlar: 1 ball
+    if level.get(key) == LUCKY:
+        return 20
     return 5 if level.get(key, "").endswith(("📖 Reading", "📒 Workbook")) else 1
 
 def handle(u):
@@ -619,11 +920,24 @@ def handle(u):
         return
     where.setdefault(key, f"yakka-{user}")
     finish_contest()
+    new_year_greetings()
     if user not in everyone:
         everyone.add(user)
         db("SADD", "speakuz:users", user)
+        player[user] = name
+        db("HSET", "speakuz:names", user, name)
     if "document" in m:
         load_file(chat, key, m["document"])
+        return
+    if duel_answer(chat, user, text):
+        return
+    if text.startswith("/start duel_") or text == DUEL:
+        current.pop(key, None)
+        level.pop(key, None)
+        if text == DUEL:
+            duel_start(chat, user, name)
+        else:
+            duel_join(chat, user, name, text.split("duel_", 1)[1][:20])
         return
     if text.startswith("/start"):
         leave(key)
@@ -638,18 +952,12 @@ def handle(u):
         choose_level(chat)
     elif text == "▶️ Davom etish":
         ask(chat, user)
-    elif text == "/yashirin":
-        hidden.add(user)
-        db("SADD", "speakuz:hidden", user)
-        if user in player:
-            player[user] = name
-        db("HSET", "speakuz:names", user, name)
-        call("sendMessage", chat_id=chat, text="🔒 Endi reytingda faqat ismingiz ko'rinadi.")
-    elif text == "🎯 Konkurs":
-        call("sendMessage", chat_id=chat, text=contest())
-    elif text == "/sertifikat":
-        if not send_certificate(user):
-            call("sendMessage", chat_id=chat, text="Sertifikat konkurs tugagach, 1–3-o'rin g'oliblariga beriladi.")
+    elif text == "/tabrik":
+        send_greeting(chat, name)
+    elif text == LUCKY:
+        current.pop(key, None)
+        level[key] = LUCKY
+        ask(chat, user)
     elif text == "🏆 Reyting":
         call("sendMessage", chat_id=chat, text=rating())
     elif text in ("Beginner", "Elementary", "Intermediate"):
@@ -692,6 +1000,7 @@ def home():
     # UptimeRobot har 5 daqiqada shu yerga kiradi, konkurs shunda o'z vaqtida yakunlanadi
     with lock:
         finish_contest()
+        new_year_greetings()
     return "Bot ishlayapti"
 
 
