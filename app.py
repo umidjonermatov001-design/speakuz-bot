@@ -245,14 +245,14 @@ def may_warn(user):
     warned[user] = time.time()
     return True
 
-def notify_passed(user, name, total):
+def notify_passed(user, name, total, amount=1):
     if total < 2:
         return
     if DB_URL:
-        passed = [int(x) for x in (db("ZRANGEBYSCORE", "speakuz:score", total - 1, total - 1) or [])]
+        passed = [int(x) for x in (db("ZRANGEBYSCORE", "speakuz:score", max(1, total - amount), total - 1) or [])]
     else:
-        passed = [u for u, n in memory.items() if n == total - 1]
-    text = f"🔥 {name} sizdan o'tib ketyapti! Unda {total} ball, sizda {total - 1}.\n\nO'rningizni qaytarib oling: /start bosing 💪"
+        passed = [u for u, n in memory.items() if max(1, total - amount) <= n < total]
+    text = f"🔥 {name} sizdan o'tib ketyapti! Unda endi {total} ball.\n\nO'rningizni qaytarib oling: /start bosing 💪"
     chats = [u for u in passed[:20] if u != user and may_warn(u)]
 
     def send():
@@ -406,17 +406,17 @@ def finish_contest():
 
     threading.Thread(target=send, daemon=True).start()
 
-def add_point(user, name):
+def add_point(user, name, amount=1):
     if local_time() < NEW_YEAR:
         points = weekly.setdefault(0, {})
-        points[user] = points.get(user, 0) + 1
-        db("ZINCRBY", "speakuz:week:0", 1, user)
-    memory[user] = memory.get(user, 0) + 1
+        points[user] = points.get(user, 0) + amount
+        db("ZINCRBY", "speakuz:week:0", amount, user)
+    memory[user] = memory.get(user, 0) + amount
     player[user] = name
-    saved = db("ZINCRBY", "speakuz:score", 1, user)
+    saved = db("ZINCRBY", "speakuz:score", amount, user)
     db("HSET", "speakuz:names", user, name)
     total = int(float(saved)) if saved else memory[user]
-    notify_passed(user, name, total)
+    notify_passed(user, name, total, amount)
     return total
 
 MEDALS = ["🥇 1-o'rin", "🥈 2-o'rin", "🥉 3-o'rin"]
@@ -599,6 +599,10 @@ def label(user, sender):
         return name
     return f"{name} (@{username})"
 
+def worth(key):
+    # Reading va Workbook: 5 ball, qolgan bo'limlar: 1 ball
+    return 5 if level.get(key, "").endswith(("📖 Reading", "📒 Workbook")) else 1
+
 def handle(u):
     m = u.get("message", {})
     if ("text" not in m and "document" not in m) or "from" not in m:
@@ -664,9 +668,9 @@ def handle(u):
             if len(words) < 25 or len(found) < 2:
                 call("sendMessage", chat_id=chat, text="✏️ To'liqroq yozing: kamida 25 ta so'z va rasmdagi 2 ta narsa yoki harakat.")
                 return
-            reply = f"✅ Yaxshi! Ball: {add_point(user, label(user, m["from"]))}\n\nNamuna: {answers[0]}\n\nℹ️ Grammatika tekshirilmaydi, namuna bilan solishtiring."
+            reply = f"✅ Yaxshi! Ball: {add_point(user, label(user, m["from"]), worth(key))}\n\nNamuna: {answers[0]}\n\nℹ️ Grammatika tekshirilmaydi, namuna bilan solishtiring."
         elif clean(text) in [clean(a) for a in answers]:
-            reply = f"✅ To'g'ri! Ball: {add_point(user, label(user, m["from"]))}"
+            reply = f"✅ To'g'ri! Ball: {add_point(user, label(user, m["from"]), worth(key))}"
         else:
             reply = f"❌ Noto'g'ri. To'g'ri javob: {answers[0]}"
         if current[key][0] in EXPLAIN:
