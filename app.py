@@ -4,14 +4,22 @@ Muhit o'zgaruvchilari: BOT_TOKEN, WEBHOOK_URL (masalan https://sizning-sayt.onre
 Serverda ishga tushirish: gunicorn -w 1 --threads 4 app:app
 """
 import io, subprocess, tempfile, threading, time, json, os, random, re, hashlib, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from flask import Flask, request
 from PIL import Image, ImageDraw, ImageFont
+random.seed(1)
 
 TOKEN = os.environ["BOT_TOKEN"].strip()
 WEBHOOK_URL = (os.environ.get("WEBHOOK_URL") or os.environ.get("RENDER_EXTERNAL_URL", "")).rstrip("/")
 SECRET = hashlib.sha256(TOKEN.encode()).hexdigest()  # begona so'rovlarni rad etish uchun
 app = Flask(__name__)
-lock = threading.RLock()
+lock = threading.RLock()  # faqat umumiy xabarnomalar uchun
+user_locks = {}  # har bir o'quvchining o'z qulfi: biri boshqasini kuttirmaydi
+duel_lock, video_slot = threading.RLock(), threading.Semaphore(1)
+pool = ThreadPoolExecutor(max_workers=16)
+
+def user_lock(user):
+    return user_locks.setdefault(user, threading.RLock())
 CHANNEL = "speakingUz7"
 API = f"https://api.telegram.org/bot{TOKEN}/"
 
@@ -464,7 +472,9 @@ def send_greeting(chat, name):
     # tabrik.mp4 bo'lsa o'sha video, bo'lmasa ismi yozilgan harakatli tabrik
     caption = f"🎄 Happy New Year, {name}! SpeakUz bot sizni yangi yil bilan tabriklaydi! 2027-yil omad, sog'liq va yangi bilimlar olib kelsin! 🎉"
     try:
-        send_file(chat, voice_video(name), caption, "sendVideo", "video", "tabrik.mp4", "video/mp4")
+        with video_slot:
+            data = voice_video(name)
+        send_file(chat, data, caption, "sendVideo", "video", "tabrik.mp4", "video/mp4")
         return
     except Exception as e:
         print("Ovozli video xatosi:", type(e).__name__)  # zaxira variant yuboriladi
@@ -590,7 +600,7 @@ custom, level, done = {}, {}, {}
 
 def choose_level(chat, text="🛠 Muammo bo'lsa: @ermatovv_701\n\nBo'limni tanlang:"):
     keyboard = {"keyboard": [["Beginner", "Elementary"], ["Intermediate", "🏆 Reyting"], ["🎲 Omadli savol", "⚔️ Duel"]], "resize_keyboard": True}
-    call("sendMessage", chat_id=chat, text=text, reply_markup=json.dumps(keyboard))
+    call("sendMessage", chat_id=chat, text="❄️ " + text, reply_markup=json.dumps(keyboard))
 
 def subscribed(user):
     if not CHANNEL:
@@ -632,13 +642,13 @@ def start_timer(chat, user):
         return serial.get(key) == mine and current.get(key) is question
 
     def warn():
-        with lock:
+        with user_lock(user):
             if not waiting():
                 return
             call("sendMessage", chat_id=chat, text="🔴🔴 DIQQAT! 10 soniya qoldi! ⏳")
 
     def finish():
-        with lock:
+        with user_lock(user):
             if not waiting():
                 return
             current.pop(key, None)
@@ -686,6 +696,164 @@ def send_photo_task(chat, key):
     except Exception as e:
         print("Rasm xatosi:", type(e).__name__)
         return False
+
+# ---- qo'shimcha savollar: ro'yxatlardan avtomatik tuziladi ----
+def add_question(bank, question, answer, wrong):
+    BANKS[bank].append((question, [answer]))
+    WRONG[question] = wrong
+
+# 1) lug'at teskari yo'nalishda: inglizcha -> o'zbekcha
+for _level in ("Beginner", "Elementary", "Intermediate"):
+    _bank = _level + " 📚 Vocabulary"
+    _pairs = [(x[0].split("📚 ", 1)[1].split(" — ")[0], x[1][0]) for x in BANKS[_bank]]
+    _uz = sorted({u for u, _ in _pairs})
+    for u, en in _pairs:
+        add_question(_bank, f"📚 “{en}” — o'zbekchada nima?", u, random.sample([w for w in _uz if w != u], 3))
+
+# 2) grammatika: noto'g'ri fe'llar (fe'l:o'tgan zamon:III shakl)
+VERBS = {
+"Beginner": "go:went:gone see:saw:seen eat:ate:eaten drink:drank:drunk come:came:come take:took:taken give:gave:given write:wrote:written sleep:slept:slept run:ran:run swim:swam:swum sing:sang:sung buy:bought:bought make:made:made read:read:read get:got:got sit:sat:sat have:had:had do:did:done say:said:said",
+"Elementary": "bring:brought:brought think:thought:thought teach:taught:taught catch:caught:caught find:found:found leave:left:left meet:met:met pay:paid:paid send:sent:sent spend:spent:spent build:built:built keep:kept:kept feel:felt:felt tell:told:told sell:sold:sold stand:stood:stood win:won:won lose:lost:lost speak:spoke:spoken break:broke:broken",
+"Intermediate": "choose:chose:chosen drive:drove:driven fall:fell:fallen forget:forgot:forgotten fly:flew:flown grow:grew:grown hide:hid:hidden know:knew:known ride:rode:ridden rise:rose:risen shake:shook:shaken steal:stole:stolen throw:threw:thrown wear:wore:worn begin:began:begun draw:drew:drawn freeze:froze:frozen bite:bit:bitten ring:rang:rung blow:blew:blown",
+}
+for _level, _text in VERBS.items():
+    _list = [v.split(":") for v in _text.split()]
+    for base, past, third in _list:
+        others = random.sample([v for v in _list if v[0] != base], 3)
+        add_question(_level + " 📝 Grammar", f"📝 “{base}” fe'lining o'tgan zamoni qaysi?", past, [v[1] for v in others])
+        others = random.sample([v for v in _list if v[0] != base], 3)
+        add_question(_level + " 📝 Grammar", f"📝 “{base}”: I have ___ .  (III shakl)", third, [v[2] for v in others])
+
+# 3) grammatika: qarama-qarshi so'zlar
+OPPOSITES = {
+"Beginner": "big:small hot:cold new:old good:bad happy:sad fast:slow long:short up:down open:closed clean:dirty day:night black:white full:empty young:old tall:short rich:poor",
+"Elementary": "cheap:expensive easy:difficult early:late heavy:light strong:weak loud:quiet safe:dangerous near:far wet:dry wide:narrow buy:sell push:pull remember:forget arrive:leave win:lose begin:finish",
+"Intermediate": "generous:mean ancient:modern increase:decrease accept:refuse success:failure permanent:temporary shallow:deep victory:defeat arrival:departure brave:cowardly polite:rude humble:arrogant scarce:abundant expand:shrink borrow:lend reward:punishment",
+}
+for _level, _text in OPPOSITES.items():
+    _list = [v.split(":") for v in _text.split()]
+    for word, opposite in _list:
+        wrong = [v[1] for v in random.sample(_list, 8) if v[1] not in (opposite, word) and v[0] != word]
+        add_question(_level + " 📝 Grammar", f"📝 “{word}” so'zining qarama-qarshisi?", opposite, list(dict.fromkeys(wrong))[:3])
+
+# 4) workbook: writing bo'limidagi gaplardan so'z tartibi mashqlari
+for _level in ("Beginner", "Elementary", "Intermediate"):
+    for _line in W_TEXT[_level].strip().split("\n"):
+        _sentence = _line.split("|")[1].rstrip("?.!")
+        _words = _sentence.split()
+        if len(_words) < 3:
+            continue
+        while " ".join(_words) == _sentence:
+            random.shuffle(_words)
+        _q = "📒 So'zlarni to'g'ri tartibda yozing:\n\n" + " / ".join(_words)
+        BANKS[_level + " 📒 Workbook"].append((_q, [_sentence]))
+        WRITING.add(_q)
+
+# ---- shablonli savollar: Grammar va Workbook 300 tadan, Reading 200 tadan ----
+import itertools
+rnd = random.Random(7)  # har safar bir xil savollar chiqadi
+BOYS, GIRLS = "Ali Sardor Bekzod Jasur Timur Aziz Daniel Tom".split(), "Madina Nilufar Sevara Dilnoza Malika Kamola Emma Lucy".split()
+PEOPLE = [(n, "he", "his") for n in BOYS] + [(n, "she", "her") for n in GIRLS]
+CITIES = "Tashkent Samarkand Bukhara Khiva Andijan Namangan London Paris Tokyo Istanbul".split()
+FOODS = "plov soup pizza fish salad noodles bread rice".split()
+HOBBIES = [("plays football", "played football"), ("reads books", "read books"), ("draws pictures", "drew pictures"),
+           ("swims in the pool", "swam in the pool"), ("cooks dinner", "cooked dinner"), ("rides a bike", "rode a bike"),
+           ("watches films", "watched films"), ("plays chess", "played chess")]
+TIMES = ["six o'clock", "half past six", "seven o'clock", "half past seven", "eight o'clock"]
+JOBS = "teacher doctor engineer pilot farmer driver nurse programmer".split()
+
+def others(items, right, count=3):
+    return rnd.sample([x for x in items if x != right], count)
+
+def reading_set(level):
+    name, he, his = rnd.choice(PEOPLE)
+    city, food, job, up = rnd.choice(CITIES), rnd.choice(FOODS), rnd.choice(JOBS), rnd.choice(TIMES)
+    hobby = rnd.choice(HOBBIES)
+    he_, his_, age = he.capitalize(), his.capitalize(), rnd.randint(9, 17)
+    names = [n for n, _, _ in PEOPLE]
+    if level == "Beginner":
+        text = f"My friend {name} is {age}. {he_} lives in {city}. {he_} gets up at {up}. After school {he} {hobby[0]}. {his_} favourite food is {food}."
+        qs = [(f"Where does {name} live?", city, CITIES), (f"What time does {he} get up?", up, TIMES),
+              (f"What is {his} favourite food?", food, FOODS), (f"What does {he} do after school?", hobby[0], [h[0] for h in HOBBIES]),
+              (f"How old is {name}?", str(age), [str(x) for x in range(9, 18)])]
+    elif level == "Elementary":
+        day = rnd.choice(["Saturday", "Sunday", "Monday", "Friday"])
+        friend = rnd.choice(others(names, name, 5))
+        text = f"Last {day} {name} visited {city} with {friend}. They arrived at {up}. First they ate {food} in a small cafe. Then {name} {hobby[1]}. In the evening {he} told {his} family, who work as {job}s, about the trip."
+        qs = [(f"Which city did {name} visit?", city, CITIES), (f"Who did {name} go with?", friend, names),
+              ("What did they eat?", food, FOODS), ("When did they arrive?", up, TIMES),
+              (f"What did {name} do after the cafe?", hobby[1], [h[1] for h in HOBBIES])]
+    else:
+        years = rnd.randint(2, 9)
+        why = rnd.choice(["wants to help people", "enjoys solving problems", "likes meeting new people", "dreams of travelling", "is proud of the family tradition"])
+        text = f"{name} has worked as a {job} in {city} for {years} years. Although the job is sometimes tiring, {he} would not change it because {he} {why}. To relax, {he} usually {hobby[0]}, and {he} is saving money to open a small {food} cafe one day."
+        qs = [(f"What is {name}'s job?", job, JOBS), (f"How long has {he} worked there?", f"{years} years", [f"{x} years" for x in range(2, 10)]),
+              (f"Why would {he} not change the job?", why, ["wants to help people", "enjoys solving problems", "likes meeting new people", "dreams of travelling", "is proud of the family tradition"]),
+              (f"How does {he} relax?", hobby[0], [h[0] for h in HOBBIES]), (f"What kind of cafe does {he} want to open?", food, FOODS)]
+    return [(f"📖 {text}\n\n{q}", a, others(pool, a)) for q, a, pool in qs]
+
+def fill(bank, items, target):
+    have = {x[0] for x in BANKS[bank]}
+    rnd.shuffle(items)
+    for question, answer, wrong in items:
+        if len(have) >= target:
+            break
+        if question not in have:
+            have.add(question)
+            add_question(bank, question, answer, wrong)
+
+for _level in ("Beginner", "Elementary", "Intermediate"):
+    fill(_level + " 📖 Reading", [q for _ in range(60) for q in reading_set(_level)], 200)
+
+# fe'l:he shakli:o'tgan zamon:III shakl:ing:to'ldiruvchi
+ACTIONS = [v.split(":") for v in ("play:plays:played:played:playing:football;read:reads:read:read:reading:a book;write:writes:wrote:written:writing:a letter;"
+    "eat:eats:ate:eaten:eating:an apple;drink:drinks:drank:drunk:drinking:green tea;clean:cleans:cleaned:cleaned:cleaning:the room;"
+    "open:opens:opened:opened:opening:the window;buy:buys:bought:bought:buying:fresh bread;make:makes:made:made:making:a cake;"
+    "see:sees:saw:seen:seeing:that film;take:takes:took:taken:taking:a photo;draw:draws:drew:drawn:drawing:a house;"
+    "wash:washes:washed:washed:washing:the car;sing:sings:sang:sung:singing:a song").split(";")]
+
+def grammar(level):
+    items = []
+    for (name, he, his), (base, s_form, past, third, ing, thing) in itertools.product(PEOPLE, ACTIONS):
+        if level == "Beginner":
+            items.append((f"📝 {name} ___ {thing} every day.", s_form, [base, ing, "to " + base]))
+            items.append((f"📝 Look! {name} is ___ {thing} now.", ing, [base, s_form, "to " + base]))
+        elif level == "Elementary":
+            items.append((f"📝 {name} ___ {thing} yesterday.", past, [base, s_form, ing]))
+            items.append((f"📝 {name} is going to ___ {thing} tomorrow.", base, [s_form, ing, "to " + base]))
+        else:
+            items.append((f"📝 {name} has already ___ {thing}.", third, [base, s_form, ing]))
+            items.append((f"📝 If {name} ___ {thing} today, {he} will tell us.", s_form, ["will " + base, ing, "would " + base]))
+    # fe'lning I/II/III shakli bir xil bo'lsa, bir xil variant chiqmasin
+    return [(q, a, list(dict.fromkeys(w for w in wrong if w != a))) for q, a, wrong in items]
+
+def sentences(level):
+    out = []
+    for (name, _, _), (base, s_form, past, third, _, thing) in itertools.product(PEOPLE, ACTIONS):
+        out.append({"Beginner": f"{name} {s_form} {thing} every day",
+                    "Elementary": f"{name} {past} {thing} last week",
+                    "Intermediate": f"{name} has never {third} {thing} before"}[level])
+    for (name, _, _), (base, s_form, past, third, _, thing) in itertools.product(PEOPLE, ACTIONS):
+        out.append({"Beginner": f"{name} can {base} {thing} very well",
+                    "Elementary": f"{name} will {base} {thing} next week",
+                    "Intermediate": f"{name} should have {third} {thing} earlier"}[level])
+    return out
+
+for _level in ("Beginner", "Elementary", "Intermediate"):
+    fill(_level + " 📝 Grammar", grammar(_level), 300)
+    _bank = _level + " 📒 Workbook"
+    _list = sentences(_level)
+    rnd.shuffle(_list)
+    for _sentence in _list:
+        if len(BANKS[_bank]) >= 300:
+            break
+        _words = _sentence.split()
+        while " ".join(_words) == _sentence:
+            rnd.shuffle(_words)
+        _q = "📒 So'zlarni to'g'ri tartibda yozing:\n\n" + " / ".join(_words)
+        BANKS[_bank].append((_q, [_sentence]))
+        WRITING.add(_q)
+random.seed()
 
 # har bir bo'limdan takror savollarni olib tashlaymiz
 for _name in BANKS:
@@ -765,6 +933,10 @@ def duel_ask(chat, user, duel, code):
     call("sendMessage", chat_id=chat, text=f"⚔️ {p['n'] + 1}/5\n\n{question}", reply_markup=json.dumps(keyboard))
 
 def duel_join(chat, user, name, code):
+    with duel_lock:
+        _duel_join(chat, user, name, code)
+
+def _duel_join(chat, user, name, code):
     duel = kv_get("speakuz:duel:" + code)
     if not duel:
         choose_level(chat, "Bu duel topilmadi yoki muddati tugagan.")
@@ -809,6 +981,10 @@ def duel_finish(duel):
             pass
 
 def duel_answer(chat, user, text):
+    with duel_lock:
+        return _duel_answer(chat, user, text)
+
+def _duel_answer(chat, user, text):
     code = kv_get(f"speakuz:playing:{user}")
     if not code:
         return False
@@ -904,6 +1080,33 @@ def worth(key):
         return 20
     return 5 if level.get(key, "").endswith(("📖 Reading", "📒 Workbook")) else 1
 
+snow_id = {}
+
+def send_snow(chat):
+    # /start bosilganda qor yog'adigan animatsiya; bir marta yasalib, keyin qayta ishlatiladi
+    try:
+        if "id" in snow_id:
+            call("sendAnimation", chat_id=chat, animation=snow_id["id"])
+            return
+        dots = random.Random(3)
+        flakes = [(dots.randrange(480), dots.randrange(270), dots.randint(2, 6)) for _ in range(90)]
+        frames = []
+        for i in range(12):
+            img = Image.new("RGB", (480, 270), "#10285c")
+            d = ImageDraw.Draw(img)
+            for x, y, r in flakes:
+                y = (y + i * 270 // 12) % 270
+                d.ellipse((x - r, y - r, x + r, y + r), fill="#ffffff")
+            d.text((240, 135), "SpeakUz", font=ImageFont.load_default(72), fill="#ffd23f", anchor="mm")
+            frames.append(img)
+        out = io.BytesIO()
+        frames[0].save(out, "GIF", save_all=True, append_images=frames[1:], duration=120, loop=0)
+        result = send_file(chat, out.getvalue(), "❄️ ☃️ 🎄", "sendAnimation", "animation", "qor.gif", "image/gif")
+        if result.get("animation"):
+            snow_id["id"] = result["animation"]["file_id"]
+    except Exception as e:
+        print("Qor xatosi:", type(e).__name__)
+
 def handle(u):
     m = u.get("message", {})
     if ("text" not in m and "document" not in m) or "from" not in m:
@@ -940,6 +1143,7 @@ def handle(u):
             duel_join(chat, user, name, text.split("duel_", 1)[1][:20])
         return
     if text.startswith("/start"):
+        send_snow(chat)
         leave(key)
         current.pop(key, None)
         level.pop(key, None)
@@ -995,6 +1199,15 @@ def handle(u):
         choose_level(chat, "Bo'limni tanlang:")
 
 
+def process(update):
+    try:
+        sender = (update.get("message") or {}).get("from") or {}
+        with user_lock(sender.get("id")):
+            handle(update)
+    except Exception as e:
+        print("Xato:", type(e).__name__, e, flush=True)
+
+
 @app.get("/")
 def home():
     # UptimeRobot har 5 daqiqada shu yerga kiradi, konkurs shunda o'z vaqtida yakunlanadi
@@ -1008,11 +1221,7 @@ def home():
 def webhook():
     if request.headers.get("X-Telegram-Bot-Api-Secret-Token") != SECRET:
         return "", 403
-    try:
-        with lock:
-            handle(request.get_json())
-    except Exception as e:
-        print("Xato:", type(e).__name__)
+    pool.submit(process, request.get_json())  # Telegramga darhol javob qaytaramiz
     return "ok"
 
 
